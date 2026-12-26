@@ -45,8 +45,18 @@ class RmsTest {
 
     @Test
     fun `smoother clamps out of range input`() {
-        val smoother = RmsSmoother()
+        val smoother = RmsSmoother(attack = 1f, release = 1f)
         assertEquals(1f, smoother.next(9f), 0.0001f)
         assertEquals(0f, smoother.next(-9f), 0.0001f)
+    }
+
+    @Test
+    fun `smoother stays inside the unit range while easing`() {
+        val smoother = RmsSmoother()
+        repeat(20) {
+            val value = smoother.next(4f)
+            assertTrue(value in 0f..1f)
+        }
+        assertTrue(smoother.value > 0.9f)
     }
 }
