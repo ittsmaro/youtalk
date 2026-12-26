@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youtalk.app.data.prefs.AppPrefs
+import com.youtalk.app.ui.navigation.BootSplash
 import com.youtalk.app.ui.navigation.YouTalkNav
 import com.youtalk.app.ui.theme.YouTalkTheme
 
