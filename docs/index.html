@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>YouTalk — speak English with confidence</title>
+<meta name="description" content="YouTalk is a local-only Android English speaking companion powered by Gemini Live. No accounts. No servers." />
+<style>
+  :root {
+    --bg: #0D0D0F;
+    --surface: #17171A;
+    --variant: #202024;
+    --hairline: #2A2A2F;
+    --text: #F5F5F7;
+    --muted: #9A9AA3;
+    --accent: #FFD60A;
+    --on-accent: #141414;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 56px 24px 72px; }
+  .orb {
+    width: 132px; height: 132px; border-radius: 50%;
+    margin: 8px auto 26px;
+    background:
+      radial-gradient(circle at 42% 38%, rgba(255,255,255,.28), transparent 46%),
+      radial-gradient(circle at 50% 50%, rgba(255,214,10,.95), rgba(255,214,10,.32) 46%, rgba(255,214,10,0) 72%);
+    animation: breathe 6s ease-in-out infinite;
+  }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); opacity: .92; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+  h1 { font-size: 44px; line-height: 1.1; letter-spacing: -.6px; margin: 0 0 12px; text-align: center; font-weight: 600; }
+  .tagline { text-align: center; color: var(--muted); font-size: 18px; margin: 0 auto 32px; max-width: 520px; }
+  .cta { display: flex; justify-content: center; margin-bottom: 10px; }
+  .button {
+    display: inline-block; background: var(--accent); color: var(--on-accent);
+    text-decoration: none; font-weight: 600; font-size: 16px;
+    padding: 16px 34px; border-radius: 999px; transition: transform .18s ease, opacity .18s ease;
+  }
+  .button:hover { transform: translateY(-1px) scale(1.01); opacity: .95; }
+  .meta { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 42px; }
+  .grid { display: grid; gap: 14px; }
+  .card {
+    background: var(--surface); border: 1px solid var(--hairline);
+    border-radius: 20px; padding: 20px 22px;
+  }
+  .card h2 { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .card p { margin: 0; font-size: 15px; }
+  .card ul { margin: 0; padding-left: 18px; font-size: 15px; }
+  .card li { margin: 6px 0; }
+  .accent { color: var(--accent); }
+  .steps { counter-reset: step; }
+  .steps li { list-style: none; counter-increment: step; position: relative; padding-left: 34px; margin: 12px 0; }
+  .steps li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 0;
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--variant); color: var(--accent);
+    font-size: 12px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .foot { margin-top: 44px; text-align: center; color: var(--muted); font-size: 12px; }
+  .foot a { color: var(--muted); }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #F6F3EC; --surface: #FFFFFF; --variant: #EDE8DD; --hairline: #E3DDD0; --text: #17171A; --muted: #66625A; }
+    .orb { box-shadow: 0 0 60px rgba(255,214,10,.35); }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="orb" aria-hidden="true"></div>
+    <h1>YouTalk</h1>
+    <p class="tagline">Break the English speaking barrier with a calm, local-only voice companion powered by Gemini Live.</p>
+
+    <div class="cta">
+      <a class="button" href="https://github.com/ittsmaro/youtalk/releases/latest">Download the APK</a>
+    </div>
+    <p class="meta">Android 8.0+ · free Google AI Studio key · no accounts, no servers</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>What it does</h2>
+        <ul>
+          <li><strong>Placement check</strong> — a 3–4 minute conversation that sets your speaking level and ideas depth.</li>
+          <li><strong>Free Talk</strong> — relaxed chat that keeps you speaking at least 70% of the time.</li>
+          <li><strong>4-3-2 Drill</strong> — four minutes, then three, then two on the same topic, smoother each round.</li>
+          <li><strong>Deep Topic</strong> — reasons, trade-offs and one gentle counter-argument.</li>
+          <li><strong>Debrief</strong> — the three to five moments worth polishing, a few vocabulary upgrades, and a prompt for next time.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>Install</h2>
+        <ol class="steps">
+          <li>Get a free API key at <a class="accent" href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a>.</li>
+          <li>Download the APK above and open it on your phone (allow installs from this source when Android asks).</li>
+          <li>Paste the key in YouTalk, take the placement check, and start speaking.</li>
+        </ol>
+      </div>
+
+      <div class="card">
+        <h2>Privacy</h2>
+        <p>Your API key, placement profile and session history stay encrypted on your device. There are no accounts, no analytics and no backend — the app talks straight to Google's Gemini API with your own key. Free-tier Gemini sessions may be used by Google to improve their products, so avoid sharing sensitive personal information.</p>
+      </div>
+    </div>
+
+    <p class="foot">
+      Created by Maro · Typography: IBM Plex Sans (SIL OFL 1.1) ·
+      <a href="https://github.com/ittsmaro/youtalk">source</a>
+    </p>
+  </div>
+</body>
+</html>

@@ -1,0 +1,404 @@
+package com.youtalk.app.ui.screens.settings
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.youtalk.app.AppContainer
+import com.youtalk.app.BuildConfig
+import com.youtalk.app.core.config.GeminiConfig
+import com.youtalk.app.core.theme.AccentColor
+import com.youtalk.app.core.theme.Palette
+import com.youtalk.app.core.theme.SurfaceTheme
+import com.youtalk.app.data.prefs.AppPrefs
+import com.youtalk.app.network.KeyValidationResult
+import com.youtalk.app.ui.components.AccentSwatch
+import com.youtalk.app.ui.components.CardLabel
+import com.youtalk.app.ui.components.Chip
+import com.youtalk.app.ui.components.Divider
+import com.youtalk.app.ui.components.SecondaryPill
+import com.youtalk.app.ui.theme.LocalYouTalkColors
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsBottomSheet(
+    container: AppContainer,
+    prefs: AppPrefs,
+    onDismiss: () -> Unit,
+    onRedoPlacement: () -> Unit
+) {
+    val colors = LocalYouTalkColors.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var maskedKey by remember { mutableStateOf("") }
+    var showKeyDialog by remember { mutableStateOf(false) }
+    var showRemoveDialog by remember { mutableStateOf(false) }
+    var showClearDialog by remember { mutableStateOf(false) }
+    var keepApiKey by remember { mutableStateOf(true) }
+    var keyDraft by remember { mutableStateOf("") }
+    var keyError by remember { mutableStateOf<String?>(null) }
+    var keyBusy by remember { mutableStateOf(false) }
+    var voiceDraft by remember { mutableStateOf(prefs.voice) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        maskedKey = container.prefs.maskedApiKey()
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Settings",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(18.dp))
+
+            // ---- API key ----
+            CardLabel(text = "Gemini API Key")
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (prefs.hasApiKey) "Stored encrypted on this device · $maskedKey" else "No key saved",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SecondaryPill(
+                    text = if (prefs.hasApiKey) "Edit / Replace Key" else "Add Key",
+                    onClick = {
+                        keyDraft = ""
+                        keyError = null
+                        showKeyDialog = true
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+                SecondaryPill(
+                    text = "Get free API key",
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(GeminiConfig.AI_STUDIO_URL))
+                            )
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (prefs.hasApiKey) {
+                Spacer(Modifier.height(10.dp))
+                TextButton(onClick = { showRemoveDialog = true }) {
+                    Text("Remove Key", color = MaterialTheme.colorScheme.error)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Your key stays encrypted on this device. Free-tier sessions may be used by Google to improve products.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+
+            Spacer(Modifier.height(18.dp))
+            Divider()
+            Spacer(Modifier.height(18.dp))
+
+            // ---- Theme ----
+            CardLabel(text = "Surface Theme")
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Chip(
+                    text = "Dark",
+                    selected = prefs.theme == SurfaceTheme.DARK,
+                    onClick = { scope.launch { container.prefs.setTheme(SurfaceTheme.DARK) } }
+                )
+                Chip(
+                    text = "Warm Paper",
+                    selected = prefs.theme == SurfaceTheme.WARM_PAPER,
+                    onClick = { scope.launch { container.prefs.setTheme(SurfaceTheme.WARM_PAPER) } }
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            CardLabel(text = "Accent Color")
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AccentColor.entries.forEach { accent ->
+                    AccentSwatch(
+                        color = androidx.compose.ui.graphics.Color(Palette.accent(accent).primary),
+                        selected = prefs.accent == accent,
+                        onClick = { scope.launch { container.prefs.setAccent(accent) } }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+            Divider()
+            Spacer(Modifier.height(18.dp))
+
+            // ---- Voice ----
+            CardLabel(text = "Voice")
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                GeminiConfig.PREBUILT_VOICES.chunked(3).forEach { rowVoices ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowVoices.forEach { (name, tone) ->
+                            Chip(
+                                text = "$name · $tone",
+                                selected = prefs.voice == name,
+                                onClick = {
+                                    voiceDraft = name
+                                    scope.launch { container.prefs.setVoice(name) }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = voiceDraft,
+                onValueChange = { voiceDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text("Voice name (any prebuilt voice)") }
+            )
+            Spacer(Modifier.height(8.dp))
+            SecondaryPill(
+                text = "Save voice",
+                onClick = {
+                    scope.launch { container.prefs.setVoice(voiceDraft.trim().ifBlank { GeminiConfig.DEFAULT_VOICE }) }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Show Transcript by Default",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Off by default inside the Live Room.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = prefs.showTranscriptDefault,
+                    onCheckedChange = { scope.launch { container.prefs.setShowTranscriptDefault(it) } }
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            SecondaryPill(
+                text = "Redo Placement Check",
+                onClick = onRedoPlacement,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(18.dp))
+            Divider()
+            Spacer(Modifier.height(18.dp))
+
+            TextButton(onClick = { showClearDialog = true }) {
+                Text("Clear Local Data", color = MaterialTheme.colorScheme.error)
+            }
+
+            Spacer(Modifier.height(22.dp))
+            Divider()
+            Spacer(Modifier.height(18.dp))
+
+            // ---- About ----
+            Text(
+                text = "YouTalk · v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Local-only English speaking companion powered by Gemini Live.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Created by Maro",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Your API key, profile, and session history stay encrypted on this device. No accounts. No servers.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Typography: IBM Plex Sans (SIL OFL 1.1)",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(28.dp))
+        }
+    }
+
+    if (showKeyDialog) {
+        AlertDialog(
+            onDismissRequest = { showKeyDialog = false },
+            title = { Text(if (prefs.hasApiKey) "Replace API key" else "Add API key") },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = {
+                            keyDraft = it
+                            keyError = null
+                        },
+                        singleLine = true,
+                        label = { Text("Gemini API key") },
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                    keyError?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !keyBusy,
+                    onClick = {
+                        keyBusy = true
+                        scope.launch {
+                            val result = container.keyValidator.validate(keyDraft)
+                            when (result) {
+                                is KeyValidationResult.Valid -> {
+                                    container.prefs.saveApiKey(keyDraft)
+                                    maskedKey = container.prefs.maskedApiKey()
+                                    showKeyDialog = false
+                                }
+                                KeyValidationResult.EmptyKey ->
+                                    keyError = "Paste your full Gemini API key first."
+                                KeyValidationResult.Invalid ->
+                                    keyError = "Invalid key — double-check that you copied the full key."
+                                KeyValidationResult.RateLimited ->
+                                    keyError = "Key accepted, but rate limit or quota was hit. Try again shortly."
+                                KeyValidationResult.Offline ->
+                                    keyError = "Couldn't reach Google. Check your connection and try again."
+                                is KeyValidationResult.Failed ->
+                                    keyError = "Couldn't validate the key. ${result.message}"
+                            }
+                            keyBusy = false
+                        }
+                    }
+                ) { Text(if (keyBusy) "Checking…" else "Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKeyDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showRemoveDialog) {
+        AlertDialog(
+            onDismissRequest = { showRemoveDialog = false },
+            title = { Text("Remove API key?") },
+            text = { Text("YouTalk will return to the setup screen. Your debrief history stays on this device.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRemoveDialog = false
+                    scope.launch {
+                        container.prefs.removeApiKey()
+                        maskedKey = ""
+                        onDismiss()
+                    }
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRemoveDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text("Clear local data?") },
+            text = {
+                Column {
+                    Text("This deletes your debrief history and placement profile from this device.")
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = keepApiKey, onCheckedChange = { keepApiKey = it })
+                        Text("Keep my API key", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearDialog = false
+                    scope.launch {
+                        container.sessions.clearLocalData(keepApiKey)
+                        onDismiss()
+                    }
+                }) { Text("Clear", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+}

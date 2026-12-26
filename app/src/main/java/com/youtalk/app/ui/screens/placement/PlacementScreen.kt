@@ -1,0 +1,453 @@
+package com.youtalk.app.ui.screens.placement
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.youtalk.app.AppContainer
+import com.youtalk.app.core.config.GeminiConfig
+import com.youtalk.app.core.drill.DrillTimer
+import com.youtalk.app.core.prompts.Prompts
+import com.youtalk.app.data.model.PlacementResult
+import com.youtalk.app.network.LiveEvent
+import com.youtalk.app.network.LiveSessionConfig
+import com.youtalk.app.network.LiveStatus
+import com.youtalk.app.session.LiveSessionController
+import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.CardLabel
+import com.youtalk.app.ui.components.CenteredHint
+import com.youtalk.app.ui.components.ConnectionDot
+import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.PrimaryPill
+import com.youtalk.app.ui.components.SecondaryPill
+import com.youtalk.app.ui.components.SectionCard
+import com.youtalk.app.ui.theme.LocalYouTalkColors
+import com.youtalk.app.ui.theme.YouTalkEasing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class PlacementViewModel(
+    private val container: AppContainer,
+    appContext: Context
+) : ViewModel() {
+
+    private val controller = LiveSessionController(appContext, container.liveClient, viewModelScope)
+
+    var stage by mutableStateOf(1)
+        private set
+    var running by mutableStateOf(false)
+        private set
+    var generating by mutableStateOf(false)
+        private set
+    var remainingMs by mutableStateOf(GeminiConfig.PLACEMENT_STAGE_ONE_MS)
+        private set
+    var result by mutableStateOf<PlacementResult?>(null)
+        private set
+    var error by mutableStateOf<String?>(null)
+        private set
+    var muted by mutableStateOf(false)
+        private set
+    var liveStatus by mutableStateOf(LiveStatus.IDLE)
+        private set
+    var resultNote by mutableStateOf<String?>(null)
+        private set
+
+    val micLevel = controller.micLevel
+    val playbackLevel = controller.playbackLevel
+
+    init {
+        viewModelScope.launch {
+            controller.events.collectLatest { event ->
+                when (event) {
+                    is LiveEvent.Failed -> {
+                        error = event.message
+                        running = false
+                    }
+                    is LiveEvent.InactivityPaused -> error = "Paused after a quiet spell. Tap Resume."
+                    else -> Unit
+                }
+            }
+        }
+        viewModelScope.launch {
+            controller.status.collectLatest { liveStatus = it }
+        }
+    }
+
+    fun start() {
+        if (running || generating) return
+        error = null
+        viewModelScope.launch {
+            val prefs = container.prefs.current()
+            val key = container.prefs.apiKey()
+            if (key.isNullOrBlank()) {
+                error = "No API key saved. Add one in Settings."
+                return@launch
+            }
+            val profile = Prompts.Profile(
+                speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
+                ideasDepth = prefs.ideasDepth.ifBlank { "B2" },
+                primaryFocus = prefs.primaryFocus
+            )
+            val config = LiveSessionConfig(
+                apiKey = key,
+                systemPrompt = Prompts.placement(profile, 1),
+                voice = prefs.voice,
+                languageCode = prefs.languageCode,
+                thinkingLevel = null
+            )
+            val started = controller.start(config)
+            if (!started) {
+                error = "Couldn't start the microphone. Check the permission and try again."
+                return@launch
+            }
+            running = true
+            muted = false
+            stage = 1
+            runStages()
+        }
+    }
+
+    private suspend fun runStages() {
+        val durations = listOf(
+            GeminiConfig.PLACEMENT_STAGE_ONE_MS,
+            GeminiConfig.PLACEMENT_STAGE_TWO_MS,
+            GeminiConfig.PLACEMENT_STAGE_THREE_MS
+        )
+        for (index in durations.indices) {
+            if (!running) return
+            stage = index + 1
+            if (index == 1) controller.sendContext(Prompts.CONTEXT_PLACEMENT_STAGE_2)
+            if (index == 2) controller.sendContext(Prompts.CONTEXT_PLACEMENT_STAGE_3)
+            var left = durations[index]
+            remainingMs = left
+            while (left > 0L && running) {
+                delay(200)
+                left -= 200
+                remainingMs = left.coerceAtLeast(0L)
+            }
+        }
+        if (running) finishCheck()
+    }
+
+    fun toggleMute() {
+        muted = !muted
+        controller.setMuted(muted)
+    }
+
+    fun finishCheck() {
+        if (generating) return
+        running = false
+        generating = true
+        viewModelScope.launch {
+            val audio = controller.stop()
+            val transcript = controller.transcript()
+            val prefs = container.prefs.current()
+            val profile = Prompts.Profile(
+                speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
+                ideasDepth = prefs.ideasDepth.ifBlank { "B2" },
+                primaryFocus = prefs.primaryFocus
+            )
+            val key = container.prefs.apiKey()
+            val analysed = if (key.isNullOrBlank()) {
+                null
+            } else {
+                container.debriefClient.placement(key, profile, audio, transcript)
+            }
+            audio?.delete()
+            if (analysed != null) {
+                result = analysed
+                resultNote = null
+            } else {
+                result = PlacementResult(
+                    speakingLevel = "B1",
+                    ideasDepth = "B2",
+                    primaryFocus = "Speak in longer sentences before pausing."
+                )
+                resultNote = "We couldn't analyse this check, so YouTalk starts you at a neutral level. You can redo it any time."
+            }
+            generating = false
+        }
+    }
+
+    fun skip(onEnterApp: () -> Unit) {
+        viewModelScope.launch {
+            controller.abort()
+            container.prefs.markPlacementSkipped()
+            onEnterApp()
+        }
+    }
+
+    fun accept(onEnterApp: () -> Unit) {
+        val value = result ?: return
+        viewModelScope.launch {
+            container.prefs.savePlacement(value)
+            onEnterApp()
+        }
+    }
+
+    fun resumeAfterInactivity() {
+        controller.resumeAfterInactivity()
+        error = null
+    }
+
+    fun onPermissionDenied() {
+        error = "YouTalk needs the microphone to hear you. Allow it in Android settings, then try again."
+    }
+
+    override fun onCleared() {
+        controller.abort()
+        super.onCleared()
+    }
+}
+
+@Composable
+fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
+    val colors = LocalYouTalkColors.current
+    val context = LocalContext.current
+    val viewModel: PlacementViewModel = viewModel(
+        factory = viewModelFactory {
+            initializer { PlacementViewModel(container, context.applicationContext) }
+        }
+    )
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) viewModel.start() else viewModel.onPermissionDenied()
+    }
+
+    fun ensurePermissionThenStart() {
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) viewModel.start() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    val stageLabel = when (viewModel.stage) {
+        1 -> "Warm-up"
+        2 -> "Story & Opinion"
+        else -> "Deep Challenge"
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (index in 1..3) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (index == viewModel.stage) 10.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (index <= viewModel.stage) colors.accent
+                                else colors.hairline
+                            )
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            SecondaryPill(
+                text = "Skip",
+                onClick = { viewModel.skip(onEnterApp) },
+                modifier = Modifier.height(38.dp)
+            )
+        }
+
+        Spacer(Modifier.weight(0.6f))
+
+        AudioReactiveOrb(
+            state = when {
+                viewModel.result != null -> OrbState.IDLE
+                viewModel.running -> OrbState.LISTENING
+                viewModel.generating -> OrbState.THINKING
+                else -> OrbState.IDLE
+            },
+            accent = colors.accent,
+            modifier = Modifier.size(240.dp),
+            level = { viewModel.micLevel.value }
+        )
+
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = if (viewModel.result == null) stageLabel else "Your starting point",
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textSecondary
+        )
+        Spacer(Modifier.height(6.dp))
+        if (viewModel.running) {
+            ConnectionDot(
+                label = when (viewModel.liveStatus) {
+                    LiveStatus.LIVE -> "Live · ${DrillTimer.format(viewModel.remainingMs)} left"
+                    LiveStatus.RECONNECTING -> "Reconnecting"
+                    LiveStatus.PAUSED -> "Paused"
+                    else -> "Connecting"
+                },
+                active = viewModel.liveStatus == LiveStatus.LIVE
+            )
+        }
+
+        Spacer(Modifier.weight(0.7f))
+
+        AnimatedVisibility(
+            visible = viewModel.result != null,
+            enter = fadeIn(tween(320, easing = YouTalkEasing)) +
+                slideInVertically(tween(320, easing = YouTalkEasing)) { it / 8 }
+        ) {
+            Column {
+                val result = viewModel.result
+                if (result != null) {
+                    SectionCard {
+                        CardLabel(text = "Placement")
+                        Spacer(Modifier.height(12.dp))
+                        ResultRow("Speaking Level", result.speakingLevel)
+                        Spacer(Modifier.height(10.dp))
+                        ResultRow("Ideas & Vocab Depth", result.ideasDepth)
+                        Spacer(Modifier.height(10.dp))
+                        ResultRow("Primary Focus", result.primaryFocus)
+                        viewModel.resultNote?.let { note ->
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                text = note,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    PrimaryPill(
+                        text = "Enter YouTalk",
+                        onClick = { viewModel.accept(onEnterApp) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        if (viewModel.result == null) {
+            when {
+                viewModel.generating -> CenteredHint("Listening back to your check…")
+                viewModel.running -> Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    SecondaryPill(
+                        text = if (viewModel.muted) "Unmute" else "Mute",
+                        onClick = { viewModel.toggleMute() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    PrimaryPill(
+                        text = "Finish",
+                        onClick = { viewModel.finishCheck() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                else -> PrimaryPill(
+                    text = if (viewModel.error != null) "Try again" else "Start Check",
+                    onClick = { ensurePermissionThenStart() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            viewModel.error?.let { message ->
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                if (message.contains("Paused", ignoreCase = true)) {
+                    Spacer(Modifier.height(8.dp))
+                    SecondaryPill(
+                        text = "Resume",
+                        onClick = { viewModel.resumeAfterInactivity() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "About 3–4 minutes. Speak naturally — this only sets your starting pace.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun ResultRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = LocalYouTalkColors.current.textSecondary,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
