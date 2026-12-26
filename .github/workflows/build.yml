@@ -42,17 +42,25 @@ jobs:
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Assemble release APK
+      - name: Assemble release APK (R8)
         run: ./gradlew assembleRelease --stacktrace
 
-      - name: Name the APK
-        run: cp app/build/outputs/apk/release/app-release.apk YouTalk-release.apk
+      - name: Assemble debug APK (no R8, for comparison)
+        run: ./gradlew assembleDebug --stacktrace
 
-      - name: Upload APK artifact
+      - name: Name the APKs
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk YouTalk-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk YouTalk-debug.apk
+          ls -l YouTalk-release.apk YouTalk-debug.apk
+
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: YouTalk-release-apk
-          path: YouTalk-release.apk
+          name: YouTalk-apks
+          path: |
+            YouTalk-release.apk
+            YouTalk-debug.apk
           retention-days: 14
 
       - name: Upload test report
@@ -70,10 +78,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="v1.0.0"
-          NOTES="YouTalk v1.0.0 — local-only English speaking companion powered by Gemini Live. Sideload build (signed with the debug key for personal testing)."
+          TAG="v1.0.1"
+          NOTES="YouTalk v1.0.1 — fixes the infinite \"Connecting\" hang: 12 s handshake watchdog, exact WebSocket error surfaced in the app with Retry / Copy Error, no silent retry loops, audio starts only after setupComplete, hardened R8 keeps, and the new adaptive orb icon. Includes YouTalk-release.apk (R8) and YouTalk-debug.apk (unminified) for comparison."
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" YouTalk-release.apk --clobber
+            gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else
-            gh release create "$TAG" YouTalk-release.apk --title "YouTalk v1.0.0" --notes "$NOTES"
+            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.1" --notes "$NOTES"
           fi

@@ -110,6 +110,8 @@ class LiveRoomViewModel(
         private set
     var ending by mutableStateOf(false)
         private set
+    var diagnostics by mutableStateOf<com.youtalk.app.network.LiveDiagnostics?>(null)
+        private set
     val transcriptLines: SnapshotStateList<String> = mutableStateListOf()
     val micLevel = controller.micLevel
     val playbackLevel = controller.playbackLevel
@@ -125,7 +127,7 @@ class LiveRoomViewModel(
                 when (event) {
                     is LiveEvent.InputTranscript -> transcriptLines.add("You · ${event.text.trim()}")
                     is LiveEvent.OutputTranscript -> transcriptLines.add("YouTalk · ${event.text.trim()}")
-                    is LiveEvent.Failed -> error = event.message
+                    is LiveEvent.Failed -> diagnostics = event.diagnostics
                     is LiveEvent.InactivityPaused -> error = "Paused after a quiet spell. Tap Resume."
                     else -> Unit
                 }
@@ -223,6 +225,12 @@ class LiveRoomViewModel(
     fun resumeAfterInactivity() {
         controller.resumeAfterInactivity()
         error = null
+    }
+
+    fun retryConnection() {
+        diagnostics = null
+        error = null
+        controller.retryFreshSession()
     }
 
     fun end(onFinished: (Long) -> Unit) {
@@ -447,6 +455,13 @@ fun LiveRoomScreen(
             }
         }
 
+        viewModel.diagnostics?.let { diagnostic ->
+            com.youtalk.app.ui.components.ConnectionErrorCard(
+                diagnostics = diagnostic,
+                onRetry = { viewModel.retryConnection() },
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
         viewModel.error?.let { message ->
             Text(
                 text = message,

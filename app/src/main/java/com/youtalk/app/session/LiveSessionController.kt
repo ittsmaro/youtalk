@@ -6,8 +6,10 @@ import com.youtalk.app.audio.AudioFocusController
 import com.youtalk.app.audio.AudioPlaybackEngine
 import com.youtalk.app.audio.TempAacRecorder
 import com.youtalk.app.network.GeminiLiveClient
+import com.youtalk.app.network.LiveDiagnostics
 import com.youtalk.app.network.LiveEvent
 import com.youtalk.app.network.LiveSessionConfig
+import com.youtalk.app.network.LiveStage
 import com.youtalk.app.network.LiveStatus
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -21,9 +23,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Owns everything that happens during a spoken session: mic capture, playback, the compressed
- * temp recording, audio focus and the WebSocket client. Mute truly stops PCM from leaving the
- * device and pauses the recording so the file matches spoken content.
+ * Owns a spoken session. v1.0.1: the microphone, playback track and temp AAC recorder are only
+ * created **after** the server confirms `setupComplete`, so audio initialisation can never delay
+ * or block the WebSocket handshake, and every failure is reported with its exact stage.
  */
 class LiveSessionController(
     context: Context,
@@ -32,12 +34,14 @@ class LiveSessionController(
 ) {
 
     private val appContext = context.applicationContext
-    private val playback = AudioPlaybackEngine()
-    private val focus = AudioFocusController(appContext)
-    private val recorder = TempAacRecorder(appContext.cacheDir)
-
+    private var playback: AudioPlaybackEngine? = null
     private var capture: AudioCaptureEngine? = null
+    private var recorder: TempAacRecorder? = null
+    private val focus = AudioFocusController(appContext)
+
     private var pumpJob: Job? = null
+    private var eventJob: Job? = null
+    private var audioReady = false
 
     private val _micLevel = MutableStateFlow(0f)
     private val _playbackLevel = MutableStateFlow(0f)
@@ -48,6 +52,8 @@ class LiveSessionController(
     val micLevel: StateFlow<Float> = _micLevel.asStateFlow()
     val playbackLevel: StateFlow<Float> = _playbackLevel.asStateFlow()
     val status: StateFlow<LiveStatus> = client.status
+    val stage: StateFlow<LiveStage> = client.stage
+    val diagnostics: StateFlow<LiveDiagnostics> = client.diagnostics
     val events: SharedFlow<LiveEvent> = _events.asSharedFlow()
 
     @Volatile
@@ -56,37 +62,15 @@ class LiveSessionController(
 
     var recordingEnabled: Boolean = true
 
+    /** Connects only. Audio hardware starts when [LiveEvent.Connected] arrives. */
     fun start(config: LiveSessionConfig): Boolean {
         if (!focus.request()) return false
-        val playbackStarted = playback.start()
-        if (recordingEnabled) recorder.start()
-        val captureEngine = AudioCaptureEngine { chunk ->
-            if (!micMuted) {
-                client.sendAudio(chunk)
-                if (recordingEnabled) recorder.feed(chunk)
-            }
-        }
-        val captureStarted = captureEngine.start()
-        if (!captureStarted) {
-            focus.release()
-            playback.stop()
-            recorder.abort()
-            return false
-        }
-        capture = captureEngine
-        micMuted = false
-        client.connect(config)
-        pumpJob = scope.launch {
-            while (true) {
-                _micLevel.value = captureEngine.level.value
-                _playbackLevel.value = playback.level.value
-                kotlinx.coroutines.delay(60)
-            }
-        }
-        scope.launch {
+        eventJob?.cancel()
+        eventJob = scope.launch {
             client.events.collect { event ->
                 when (event) {
-                    is LiveEvent.Audio -> playback.enqueue(event.pcm)
+                    LiveEvent.Connected -> startAudio()
+                    is LiveEvent.Audio -> playback?.enqueue(event.pcm)
                     is LiveEvent.InputTranscript -> {
                         inputBuilder.append(event.text).append(' ')
                         _events.emit(event)
@@ -96,28 +80,84 @@ class LiveSessionController(
                         _events.emit(event)
                     }
                     LiveEvent.Interrupted -> {
-                        playback.clearQueue()
+                        playback?.clearQueue()
                         _events.emit(event)
                     }
                     else -> _events.emit(event)
                 }
             }
         }
+        client.connect(config)
         return true
+    }
+
+    private fun startAudio() {
+        if (audioReady) return
+        try {
+            val player = AudioPlaybackEngine()
+            if (!player.start()) {
+                _events.tryEmit(LiveEvent.Failed(com.youtalk.app.network.LiveDiagnostics(
+                    stage = LiveStage.AUDIO_START,
+                    summary = "Could not open the playback track",
+                    retryable = true
+                )))
+                return
+            }
+            playback = player
+            if (recordingEnabled) {
+                recorder = TempAacRecorder(appContext.cacheDir).also { it.start() }
+            }
+            val captureEngine = AudioCaptureEngine { chunk ->
+                if (!micMuted) {
+                    client.sendAudio(chunk)
+                    recorder?.feed(chunk)
+                }
+            }
+            if (!captureEngine.start()) {
+                _events.tryEmit(LiveEvent.Failed(com.youtalk.app.network.LiveDiagnostics(
+                    stage = LiveStage.AUDIO_START,
+                    summary = "Could not open the microphone",
+                    retryable = true
+                )))
+                return
+            }
+            capture = captureEngine
+            micMuted = false
+            audioReady = true
+            pumpJob = scope.launch {
+                while (true) {
+                    _micLevel.value = captureEngine.level.value
+                    _playbackLevel.value = player.level.value
+                    kotlinx.coroutines.delay(60)
+                }
+            }
+        } catch (t: Throwable) {
+            _events.tryEmit(LiveEvent.Failed(com.youtalk.app.network.LiveDiagnostics(
+                stage = LiveStage.AUDIO_START,
+                summary = "Audio start failed",
+                exception = "${t.javaClass.simpleName}: ${t.message}",
+                retryable = true
+            )))
+        }
     }
 
     fun setMuted(muted: Boolean) {
         micMuted = muted
         capture?.muted = muted
         if (recordingEnabled) {
-            if (muted) recorder.pause() else recorder.resume()
+            if (muted) recorder?.pause() else recorder?.resume()
         }
         if (muted) client.sendAudioStreamEnd()
     }
 
     fun sendContext(text: String) = client.sendContext(text)
 
-    fun resumeAfterInactivity() = client.resumeAfterInactivity()
+    fun retryFreshSession() {
+        audioReady = false
+        client.retryFreshSession()
+    }
+
+    fun resumeAfterInactivity() = retryFreshSession()
 
     fun transcript(): String {
         val model = transcriptBuilder.toString().trim()
@@ -130,24 +170,29 @@ class LiveSessionController(
 
     /** Ends the session, finalises the recording and returns the temp M4A (or null). */
     fun stop(): File? {
-        capture?.stop()
-        capture = null
-        pumpJob?.cancel()
-        pumpJob = null
+        teardownAudio()
         client.disconnect()
-        playback.stop()
         focus.release()
-        return if (recordingEnabled) recorder.finish() else null
+        return if (recordingEnabled) recorder?.finish() else null
     }
 
     fun abort() {
+        teardownAudio()
+        client.disconnect()
+        focus.release()
+        recorder?.abort()
+        recorder = null
+    }
+
+    private fun teardownAudio() {
         capture?.stop()
         capture = null
         pumpJob?.cancel()
         pumpJob = null
-        client.disconnect()
-        playback.stop()
-        focus.release()
-        recorder.abort()
+        playback?.stop()
+        playback = null
+        audioReady = false
+        _micLevel.value = 0f
+        _playbackLevel.value = 0f
     }
 }

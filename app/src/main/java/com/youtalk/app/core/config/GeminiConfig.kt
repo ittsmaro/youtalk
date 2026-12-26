@@ -40,6 +40,9 @@ object GeminiConfig {
     // Session behaviour.
     const val CONNECTION_LIFETIME_SECONDS = 60 * 60
     const val INACTIVITY_TIMEOUT_SECONDS = 120
+    /** Handshake + setupComplete watchdog. The UI never sits on "Connecting" longer than this. */
+    const val CONNECT_TIMEOUT_SECONDS = 12
+
     const val RECONNECT_MAX_ATTEMPTS = 3
     const val RECONNECT_BASE_DELAY_MS = 1_000L
 

@@ -93,6 +93,8 @@ class PlacementViewModel(
         private set
     var resultNote by mutableStateOf<String?>(null)
         private set
+    var diagnostics by mutableStateOf<com.youtalk.app.network.LiveDiagnostics?>(null)
+        private set
 
     val micLevel = controller.micLevel
     val playbackLevel = controller.playbackLevel
@@ -102,8 +104,9 @@ class PlacementViewModel(
             controller.events.collectLatest { event ->
                 when (event) {
                     is LiveEvent.Failed -> {
-                        error = event.message
+                        diagnostics = event.diagnostics
                         running = false
+                        generating = false
                     }
                     is LiveEvent.InactivityPaused -> error = "Paused after a quiet spell. Tap Resume."
                     else -> Unit
@@ -230,6 +233,12 @@ class PlacementViewModel(
     fun resumeAfterInactivity() {
         controller.resumeAfterInactivity()
         error = null
+    }
+
+    fun retryConnection() {
+        diagnostics = null
+        error = null
+        controller.retryFreshSession()
     }
 
     fun onPermissionDenied() {
@@ -399,6 +408,13 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
                     text = if (viewModel.error != null) "Try again" else "Start Check",
                     onClick = { ensurePermissionThenStart() },
                     modifier = Modifier.fillMaxWidth()
+                )
+            }
+            viewModel.diagnostics?.let { diagnostic ->
+                Spacer(Modifier.height(12.dp))
+                com.youtalk.app.ui.components.ConnectionErrorCard(
+                    diagnostics = diagnostic,
+                    onRetry = { viewModel.retryConnection() }
                 )
             }
             viewModel.error?.let { message ->
