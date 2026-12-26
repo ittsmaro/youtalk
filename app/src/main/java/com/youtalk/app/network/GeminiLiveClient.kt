@@ -64,9 +64,9 @@ data class LiveSessionConfig(
 class GeminiLiveClient {
 
     private val http = OkHttpClient.Builder()
-        .connectTimeout(GeminiConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .connectTimeout(GeminiConfig.CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
-        .writeTimeout(GeminiConfig.CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .writeTimeout(GeminiConfig.CONNECT_TIMEOUT_SECONDS.toLong(), TimeUnit.SECONDS)
         .pingInterval(20, TimeUnit.SECONDS)
         .build()
 

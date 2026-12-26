@@ -36,7 +36,7 @@ data class LiveDiagnostics(
         if (jsonError != null) appendLine("JSON: $jsonError")
         appendLine("Attempts: $attempts")
         appendLine("Retryable: $retryable")
-        append("Endpoint: ${GeminiEndpoints.wsPathLabel}")
+        append("Endpoint: ${GeminiEndpoints.WS_PATH_LABEL}")
     }
 
     /** One-line version for the inline card. */
