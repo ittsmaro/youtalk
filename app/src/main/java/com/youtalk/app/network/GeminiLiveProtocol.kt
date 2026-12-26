@@ -28,7 +28,8 @@ data class SetupMessage(
 
 @Serializable
 data class LiveGenerationConfig(
-    val responseModalities: List<String> = listOf("AUDIO"),
+    // No default: with encodeDefaults=false a defaulted list is omitted from the wire payload.
+    val responseModalities: List<String>,
     val speechConfig: SpeechConfig? = null,
     val thinkingConfig: ThinkingConfig? = null
 )
