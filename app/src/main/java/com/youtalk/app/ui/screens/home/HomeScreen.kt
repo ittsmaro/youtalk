@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -146,13 +147,20 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        SectionCard {
+        val paper = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
+            com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = if (paper) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF17171A)
+        ) {
+        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
             androidx.compose.foundation.text.BasicTextField(
                 value = topic,
                 onValueChange = { topic = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp),
+                    .heightIn(min = 30.dp),
                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface
                 ),
@@ -185,6 +193,7 @@ fun HomeScreen(
                     }
                 )
             }
+        }
         }
 
         if (warmUp != null) {

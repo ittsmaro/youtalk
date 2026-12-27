@@ -100,6 +100,7 @@ class LiveRoomViewModel(
     var status by mutableStateOf(LiveStatus.IDLE)
         private set
     var muted by mutableStateOf(false)
+    var tooShort by mutableStateOf(false)
         private set
     var transcriptVisible by mutableStateOf(false)
         private set
@@ -284,12 +285,23 @@ class LiveRoomViewModel(
         viewModelScope.launch {
             drillTimer.stop()
             val audio = controller.stop()
+            val transcript = controller.transcript()
+            if (com.youtalk.app.core.session.SessionRules.isTooShortToDebrief(
+                    elapsedSeconds = elapsedSeconds,
+                    transcriptChars = transcript.length,
+                    hasAudio = audio != null
+                )
+            ) {
+                ending = false
+                tooShort = true
+                return@launch
+            }
             PendingSessionStore.pending = PendingSession(
                 mode = mode,
                 topic = topic,
                 durationSeconds = elapsedSeconds,
                 audioFile = audio,
-                transcript = controller.transcript()
+                transcript = transcript
             )
             onFinished(-1L)
         }
@@ -319,7 +331,8 @@ fun LiveRoomScreen(
     container: AppContainer,
     mode: String,
     onFinished: (Long) -> Unit,
-    onAbort: () -> Unit
+    onAbort: () -> Unit,
+    onPracticeAgain: () -> Unit = {}
 ) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
@@ -373,6 +386,31 @@ fun LiveRoomScreen(
         if (viewModel.roundFlash > 0) {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         }
+    }
+
+    if (viewModel.tooShort) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.tooShort = false },
+            title = { Text("Too short to debrief") },
+            text = {
+                Text(
+                    "Speak for at least a few seconds and YouTalk will have something real to review.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                PrimaryPill(text = "Practice Again", onClick = {
+                    viewModel.tooShort = false
+                    onPracticeAgain()
+                })
+            },
+            dismissButton = {
+                SecondaryPill(text = "Back Home", onClick = {
+                    viewModel.tooShort = false
+                    onAbort()
+                })
+            }
+        )
     }
 
     val caption = when {

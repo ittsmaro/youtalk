@@ -131,7 +131,12 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
                 container = container,
                 mode = mode,
                 onFinished = { id -> navController.navigate(Routes.debrief(id)) },
-                onAbort = { navController.popBackStack() }
+                onAbort = { navController.popBackStack() },
+                onPracticeAgain = {
+                    navController.navigate(Routes.liveRoom(mode)) {
+                        popUpTo(Routes.LIVE_ROOM) { inclusive = true }
+                    }
+                }
             )
         }
         composable(

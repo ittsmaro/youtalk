@@ -327,13 +327,14 @@ fun SegmentedControl(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeDark: Color = Color(0xFF24242A)
 ) {
     val colors = LocalYouTalkColors.current
     val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
         com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
     val trackColor = if (isLight) Color(0xFFEAE5DA) else Color(0xFF17171A)
-    val activeColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF24242A)
+    val activeColor = if (isLight) Color(0xFFFFFFFF) else activeDark
     val activeText = if (isLight) colors.accentOnLight else colors.accent
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
