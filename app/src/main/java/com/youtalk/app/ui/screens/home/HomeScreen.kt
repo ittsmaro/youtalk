@@ -1,36 +1,33 @@
 package com.youtalk.app.ui.screens.home
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,31 +38,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.youtalk.app.AppContainer
 import com.youtalk.app.core.prompts.Prompts
 import com.youtalk.app.data.prefs.AppPrefs
 import com.youtalk.app.session.SessionDraft
-import com.youtalk.app.ui.components.MorphingThreadVisualizer
-import com.youtalk.app.ui.components.CardLabel
-import com.youtalk.app.ui.components.Chip
-import com.youtalk.app.ui.components.Divider
 import com.youtalk.app.ui.components.PrimaryPill
-import com.youtalk.app.ui.components.SectionCard
+import com.youtalk.app.ui.components.SegmentedControl
 import com.youtalk.app.ui.theme.LocalYouTalkColors
-import com.youtalk.app.ui.theme.YouTalkEasing
+import com.youtalk.app.ui.theme.YouTalkType
 
-data class TalkMode(val key: String, val label: String)
+data class TalkMode(val key: String, val label: String, val blurb: String, val tag: String)
 
 val TALK_MODES = listOf(
-    TalkMode("FREE_TALK", "Free Talk"),
-    TalkMode("DRILL", "4-3-2 Drill"),
-    TalkMode("DEEP_TOPIC", "Deep Topic")
+    TalkMode("FREE_TALK", "Free Talk", "A relaxed chat that keeps you speaking at least 70% of the time.", "Open topic"),
+    TalkMode("DRILL", "4/3/2 Drill", "Four minutes, then three, then two — same topic, smoother each round.", "Timed"),
+    TalkMode("DEEP_TOPIC", "Deep Topic", "Reasons, trade-offs and one gentle counter-argument.", "Ideas")
 )
 
+/**
+ * Home has no orb and no visualizer: the prototype's clean layout is the whole design.
+ */
 @Composable
 fun HomeScreen(
     container: AppContainer,
@@ -88,208 +86,213 @@ fun HomeScreen(
             .navigationBarsPadding()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 22.dp)
+            .padding(top = 8.dp, bottom = 26.dp)
     ) {
+        // ---- header ----
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "YouTalk",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = YouTalkType.wordmark,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceVariant)
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text = prefs.levelLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    text = prefs.levelLabel.ifBlank { "Unrated" },
+                    style = YouTalkType.cardLabel,
                     color = colors.textSecondary
                 )
             }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { onOpenSettings() }) {
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                     tint = colors.textSecondary
                 )
             }
         }
 
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(26.dp))
+
+        Text(
+            text = "Ready to speak?",
+            style = YouTalkType.homeGreeting,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         Spacer(Modifier.height(20.dp))
 
-        ModeSelector(
+        // ---- mode switcher ----
+        SegmentedControl(
+            options = TALK_MODES.map { it.label },
             selectedIndex = modeIndex,
-            onSelect = { modeIndex = it }
+            onSelect = { modeIndex = it },
+            accentActive = true
         )
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = mode.blurb,
+                style = YouTalkType.body,
+                color = colors.textSecondary,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(10.dp))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.accentSoft)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = mode.tag,
+                    style = YouTalkType.microTag,
+                    color = colors.accentOnLight
+                )
+            }
+        }
 
         Spacer(Modifier.height(18.dp))
 
-        val paper = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
-            com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = if (paper) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color(0xFF17171A)
+        // ---- single-row topic input ----
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, colors.hairline, RoundedCornerShape(22.dp))
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-        androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-            androidx.compose.foundation.text.BasicTextField(
+            BasicTextField(
                 value = topic,
                 onValueChange = { topic = it },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 30.dp),
-                textStyle = MaterialTheme.typography.bodyLarge.copy(
-                    color = MaterialTheme.colorScheme.onSurface
-                ),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
-                decorationBox = { innerTextField ->
+                    .weight(1f)
+                    .heightIn(min = 36.dp),
+                singleLine = true,
+                textStyle = YouTalkType.topicInput.copy(color = MaterialTheme.colorScheme.onSurface),
+                cursorBrush = SolidColor(colors.accent),
+                decorationBox = { inner ->
                     Box {
                         if (topic.isBlank()) {
                             Text(
                                 text = "What do you want to talk about?",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = colors.textSecondary
+                                style = YouTalkType.topicInput,
+                                color = colors.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        innerTextField()
+                        inner()
                     }
                 }
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.width(8.dp))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Chip(
-                    text = "Pick for me",
-                    selected = false,
-                    onClick = {
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.accentSoft)
+                    .clickable {
                         val options = Prompts.CURATED_TOPICS[mode.key].orEmpty()
                         if (options.isNotEmpty()) topic = options.random()
                     }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "✦",
+                    style = YouTalkType.bodyMedium,
+                    color = colors.accentOnLight
+                )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = "Pick for me",
+                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+                    color = colors.accentOnLight
                 )
             }
-        }
         }
 
         if (warmUp != null) {
             Spacer(Modifier.height(18.dp))
-            SectionCard {
-                CardLabel(text = "Warm-up")
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = warmUp,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, colors.hairline, RoundedCornerShape(22.dp))
+                    .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(colors.accent)
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "From your last session",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textSecondary
-                )
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "WARM-UP PHRASE",
+                            style = YouTalkType.cardLabel,
+                            color = colors.textSecondary
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "Last debrief ›",
+                            style = YouTalkType.cardLabel,
+                            color = colors.accentOnLight
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = warmUp,
+                        style = YouTalkType.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
         }
 
         Spacer(Modifier.height(26.dp))
+
         PrimaryPill(
-            text = "Start Speaking",
+            text = "Start Speaking  →",
             onClick = {
-                SessionDraft.mode = mode.key
                 SessionDraft.topic = topic.trim()
                 onStartSpeaking(mode.key)
             },
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = when (mode.key) {
-                "DRILL" -> "Four minutes, then three, then two — same topic, smoother each time."
-                "DEEP_TOPIC" -> "A sharper conversation: reasons, trade-offs and one counter-argument."
-                else -> "A relaxed chat that keeps you talking."
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(28.dp))
-    }
-
-}
-
-@Composable
-private fun ModeSelector(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    com.youtalk.app.ui.components.SegmentedControl(
-        options = TALK_MODES.map { it.label },
-        selectedIndex = selectedIndex,
-        onSelect = onSelect
-    )
-}
-
-@Composable
-private fun LegacyModeSelector(selectedIndex: Int, onSelect: (Int) -> Unit) {
-    val colors = LocalYouTalkColors.current
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.surfaceVariant)
-            .padding(4.dp)
-    ) {
-        val segment = maxWidth / 3
-        val indicatorOffset by animateDpAsState(
-            targetValue = segment * selectedIndex,
-            animationSpec = tween(280, easing = YouTalkEasing),
-            label = "modeIndicator"
-        )
-        Box(
-            modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(segment)
-                .height(40.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(colors.accent.copy(alpha = 0.18f))
-        )
-        Row(modifier = Modifier.fillMaxWidth()) {
-            TALK_MODES.forEachIndexed { index, item ->
-                val selected = index == selectedIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (selected) colors.accent else colors.textSecondary,
-                    animationSpec = tween(280, easing = YouTalkEasing),
-                    label = "modeText"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable { onSelect(index) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = item.label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = textColor
-                    )
-                }
-            }
-        }
     }
 }
