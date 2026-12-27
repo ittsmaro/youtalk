@@ -55,7 +55,8 @@ class SessionOpenersTest {
     }
 
     @Test
-    fun `debrief budget is twenty seconds`() {
-        assertEquals(20_000L, SessionRules.EVAL_TIMEOUT_MS)
+    fun `debrief budget is forty five seconds with a thirty second transcript retry`() {
+        assertEquals(45_000L, SessionRules.EVAL_TIMEOUT_MS)
+        assertEquals(30_000L, SessionRules.TRANSCRIPT_TIMEOUT_MS)
     }
 }

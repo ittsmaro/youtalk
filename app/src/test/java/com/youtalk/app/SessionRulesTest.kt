@@ -22,7 +22,7 @@ class SessionRulesTest {
 
     @Test
     fun `timeouts are bounded`() {
-        assertEquals(20_000L, SessionRules.EVAL_TIMEOUT_MS)
+        assertEquals(45_000L, SessionRules.EVAL_TIMEOUT_MS)
         assertEquals(3_000L, SessionRules.RECORDER_TIMEOUT_MS)
     }
 }
