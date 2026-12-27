@@ -101,7 +101,6 @@ class LiveRoomViewModel(
         private set
     var muted by mutableStateOf(false)
     var tooShort by mutableStateOf(false)
-        private set
     var transcriptVisible by mutableStateOf(false)
         private set
     var drillState by mutableStateOf(DrillState())
@@ -287,7 +286,7 @@ class LiveRoomViewModel(
             val audio = controller.stop()
             val transcript = controller.transcript()
             if (com.youtalk.app.core.session.SessionRules.isTooShortToDebrief(
-                    elapsedSeconds = elapsedSeconds,
+                    elapsedSeconds = elapsedSeconds.toLong(),
                     transcriptChars = transcript.length,
                     hasAudio = audio != null
                 )
