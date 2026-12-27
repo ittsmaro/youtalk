@@ -65,8 +65,22 @@ fun PrimaryPill(
     Box(
         modifier = modifier
             .scale(scale)
+            // the prototype's soft accent halo: box-shadow 0 10px 26px accent-glow,
+            // layered so the falloff matches its measured intensity
+            .shadow(
+                elevation = 12.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = colors.accentGlow,
+                spotColor = colors.accentGlow
+            )
             .shadow(
                 elevation = 20.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = colors.accentGlow,
+                spotColor = colors.accentGlow
+            )
+            .shadow(
+                elevation = 30.dp,
                 shape = RoundedCornerShape(28.dp),
                 ambientColor = colors.accentGlow,
                 spotColor = colors.accentGlow
