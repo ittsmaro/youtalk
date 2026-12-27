@@ -1,6 +1,7 @@
 package com.youtalk.app
 
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +15,7 @@ import com.youtalk.app.data.prefs.AppPrefs
 import com.youtalk.app.ui.navigation.BootSplash
 import com.youtalk.app.ui.navigation.YouTalkNav
 import com.youtalk.app.ui.theme.YouTalkTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -21,6 +23,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = YouTalkApp.container(this)
+        if (BuildConfig.DEBUG) {
+            DemoRoute.screen = intent?.getStringExtra("yt_screen")
+            DemoRoute.caption = intent?.getStringExtra("yt_caption")
+            DemoRoute.theme = intent?.getStringExtra("yt_theme")
+            DemoRoute.accent = intent?.getStringExtra("yt_accent")
+            val theme = DemoRoute.theme
+            val accent = DemoRoute.accent
+            if (theme != null || accent != null) {
+                androidx.lifecycle.lifecycleScope.launch {
+                    runCatching {
+                        if (theme != null) container.prefs.setTheme(
+                            com.youtalk.app.core.theme.SurfaceTheme.valueOf(theme.uppercase())
+                        )
+                        if (accent != null) container.prefs.setAccent(
+                            com.youtalk.app.core.theme.AccentColor.valueOf(accent.uppercase())
+                        )
+                    }
+                }
+            }
+        }
         setContent {
             val prefs by container.prefs.prefs.collectAsStateWithLifecycle(initialValue = null)
             val resolved = prefs ?: AppPrefs()

@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -x
+ADB="adb"
+PKG=com.youtalk.app
+ACT=$PKG/.MainActivity
+mkdir -p shots
+
+adb wait-for-device
+# let the launcher settle
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
+sleep 5
+
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell settings put global animator_duration_scale 0
+adb shell wm size 1080x2340
+adb shell wm density 440
+
+shot() { # name, extras...
+  local name="$1"; shift
+  adb shell am force-stop $PKG
+  sleep 1
+  adb shell am start -W -n $ACT "$@" >/dev/null
+  sleep 6
+  adb exec-out screencap -p > "shots/$name.png"
+}
+
+shot 01_api_setup --es yt_screen api
+shot 02_placement --es yt_screen placement
+
+for accent in YELLOW TEAL COBALT CORAL; do
+  shot "03_home_dark_${accent}" --es yt_screen home --es yt_theme DARK --es yt_accent $accent
+  shot "04_home_paper_${accent}" --es yt_screen home --es yt_theme WARM_PAPER --es yt_accent $accent
+done
+
+shot 05_settings_dark --es yt_screen settings --es yt_theme DARK --es yt_accent YELLOW
+shot 06_settings_paper --es yt_screen settings --es yt_theme WARM_PAPER --es yt_accent TEAL
+
+shot 07_live_listening --es yt_screen live --es yt_caption "Listening" --es yt_theme DARK --es yt_accent YELLOW
+shot 08_live_speaking --es yt_screen live --es yt_caption "Speaking" --es yt_theme DARK --es yt_accent TEAL
+shot 09_live_thinking --es yt_screen live --es yt_caption "Thinking…" --es yt_theme WARM_PAPER --es yt_accent COBALT
+shot 10_live_muted --es yt_screen live --es yt_caption "Muted · Data paused" --es yt_theme DARK --es yt_accent CORAL
+shot 11_live_starting --es yt_screen live --es yt_caption "Starting conversation…" --es yt_theme DARK --es yt_accent YELLOW
+shot 12_live_drill --es yt_screen live --es yt_caption "Listening" --es yt_theme DARK --es yt_accent TEAL
+
+ls -la shots

@@ -69,10 +69,17 @@ fun BootSplash() {
 @Composable
 fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
     val navController: NavHostController = rememberNavController()
-    val start = when {
-        !prefs.hasApiKey -> Routes.API_SETUP
-        !prefs.placementCompleted -> Routes.PLACEMENT
-        else -> Routes.HOME
+    val start = when (com.youtalk.app.DemoRoute.screen) {
+        "api" -> Routes.API_SETUP
+        "placement" -> Routes.PLACEMENT
+        "home" -> Routes.HOME
+        "settings" -> Routes.SETTINGS
+        "live" -> Routes.liveRoom("FREE_TALK")
+        else -> when {
+            !prefs.hasApiKey -> Routes.API_SETUP
+            !prefs.placementCompleted -> Routes.PLACEMENT
+            else -> Routes.HOME
+        }
     }
 
     NavHost(
@@ -142,6 +149,7 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
             LiveRoomScreen(
                 container = container,
                 mode = mode,
+                preview = com.youtalk.app.DemoRoute.screen == "live",
                 onFinished = { id -> navController.navigate(Routes.debrief(id)) },
                 onAbort = { navController.popBackStack() },
                 onPracticeAgain = {

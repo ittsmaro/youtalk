@@ -335,7 +335,8 @@ fun LiveRoomScreen(
     mode: String,
     onFinished: (Long) -> Unit,
     onAbort: () -> Unit,
-    onPracticeAgain: () -> Unit = {}
+    onPracticeAgain: () -> Unit = {},
+    preview: Boolean = false
 ) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
@@ -368,6 +369,7 @@ fun LiveRoomScreen(
 
     LaunchedEffect(Unit) {
         showTranscript = container.prefs.current().showTranscriptDefault
+        if (preview) return@LaunchedEffect
         val granted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -437,7 +439,9 @@ fun LiveRoomScreen(
         )
     }
 
-    val caption = when {
+    val caption = if (preview) {
+        com.youtalk.app.DemoRoute.caption ?: "Listening"
+    } else when {
         viewModel.status == LiveStatus.CONNECTING -> "Connecting…"
         viewModel.status == LiveStatus.RECONNECTING ->
             "Reconnecting (${viewModel.reconnectAttempt.coerceAtLeast(1)}/3)…"
