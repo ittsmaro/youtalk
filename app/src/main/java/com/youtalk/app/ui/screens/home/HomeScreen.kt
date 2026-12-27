@@ -285,8 +285,7 @@ fun HomeScreen(
             }
         }
 
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(18.dp))
 
         PrimaryPill(
             text = "Start Speaking  →",
