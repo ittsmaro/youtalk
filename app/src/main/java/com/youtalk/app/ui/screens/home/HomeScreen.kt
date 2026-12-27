@@ -221,24 +221,32 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(colors.accentSoft)
+                    .background(colors.pillInactive)
+                    .border(1.dp, colors.borderStrong, CircleShape)
                     .clickable {
                         val options = Prompts.CURATED_TOPICS[mode.key].orEmpty()
                         if (options.isNotEmpty()) topic = options.random()
                     }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 11.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "✦",
-                    style = YouTalkType.bodyMedium,
-                    color = colors.accentOnLight
-                )
-                Spacer(Modifier.width(5.dp))
+                // the prototype's 4-point sparkle glyph
+                androidx.compose.foundation.Canvas(Modifier.size(12.dp)) {
+                    val s = size.minDimension / 24f
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(12 * s, 2 * s); lineTo(14.5f * s, 9.5f * s)
+                        lineTo(22 * s, 12 * s); lineTo(14.5f * s, 14.5f * s)
+                        lineTo(12 * s, 22 * s); lineTo(9.5f * s, 14.5f * s)
+                        lineTo(2 * s, 12 * s); lineTo(9.5f * s, 9.5f * s)
+                        close()
+                    }
+                    drawPath(path, color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground)
+                }
+                Spacer(Modifier.width(4.dp))
                 Text(
                     text = "Pick for me",
-                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
-                    color = colors.accentOnLight
+                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground
                 )
             }
         }

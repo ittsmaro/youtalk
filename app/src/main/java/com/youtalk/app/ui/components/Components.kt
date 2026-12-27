@@ -65,6 +65,12 @@ fun PrimaryPill(
     Box(
         modifier = modifier
             .scale(scale)
+            .shadow(
+                elevation = 20.dp,
+                shape = RoundedCornerShape(28.dp),
+                ambientColor = colors.accentGlow,
+                spotColor = colors.accentGlow
+            )
             .height(56.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(if (enabled) colors.accent else colors.accent.copy(alpha = 0.35f))
