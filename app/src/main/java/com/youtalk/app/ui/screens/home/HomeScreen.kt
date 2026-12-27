@@ -51,6 +51,7 @@ import com.youtalk.app.session.SessionDraft
 import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.Chip
+import com.youtalk.app.ui.components.Divider
 import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard

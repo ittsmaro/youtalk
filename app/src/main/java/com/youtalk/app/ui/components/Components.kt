@@ -268,9 +268,9 @@ fun DockButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
     active: Boolean = false,
-    danger: Boolean = false
+    danger: Boolean = false,
+    icon: @Composable () -> Unit
 ) {
     val colors = LocalYouTalkColors.current
     val interaction = remember { MutableInteractionSource() }
