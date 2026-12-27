@@ -67,7 +67,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 enum class DebriefStage(val label: String) {
     FINALIZING("Finalizing audio"),
-    REQUEST("Sending debrief request"),
+    REQUEST("Sending request"),
+    WAITING("Waiting for response"),
+    READING("Reading body"),
     PARSING("Parsing JSON"),
     SAVING("Saving to database"),
     DONE("Done")
@@ -166,7 +168,7 @@ class DebriefViewModel(
                 return@launch
             }
             stage = DebriefStage.REQUEST
-            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
+            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.TRANSCRIPT_TIMEOUT_MS) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         container.debriefClient.debrief(
@@ -254,7 +256,7 @@ class DebriefViewModel(
                 failure = DebriefFailure(DebriefStage.REQUEST, exception = "No API key saved")
                 return@launch
             }
-            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
+            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.TRANSCRIPT_TIMEOUT_MS) {
                 withContext(Dispatchers.IO) {
                     runCatching {
                         container.debriefClient.debrief(

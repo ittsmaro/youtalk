@@ -204,7 +204,7 @@ class PlacementViewModel(
             val analysed = if (key.isNullOrBlank()) {
                 null
             } else {
-                kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                kotlinx.coroutines.withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                         runCatching {
                             container.debriefClient.placement(key, profile, audio, transcript)
@@ -261,7 +261,7 @@ class PlacementViewModel(
                 primaryFocus = prefs.primaryFocus
             )
             val key = container.prefs.apiKey() ?: return@launch
-            val analysed = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+            val analysed = kotlinx.coroutines.withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     runCatching { container.debriefClient.placement(key, profile, null, "") }.getOrNull()
                 }

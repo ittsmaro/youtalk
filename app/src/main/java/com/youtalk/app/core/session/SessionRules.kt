@@ -23,8 +23,11 @@ object SessionRules {
     fun isTooShortToDebrief(elapsedSeconds: Long, transcriptChars: Int, hasAudio: Boolean): Boolean =
         elapsedSeconds < 5L || (transcriptChars == 0 && !hasAudio)
 
-    /** Evaluation calls are bounded so the UI can never wait forever. */
-    const val EVAL_TIMEOUT_MS = 20_000L
+    /** Audio + transcript evaluation budget (spec: 45 s). */
+    const val EVAL_TIMEOUT_MS = 45_000L
+
+    /** Transcript-only retry budget (spec: 30 s). */
+    const val TRANSCRIPT_TIMEOUT_MS = 30_000L
 
     /** Audio finalisation is bounded so a stuck MediaCodec cannot block the report. */
     const val RECORDER_TIMEOUT_MS = 3_000L

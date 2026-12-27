@@ -130,33 +130,62 @@ class GeminiDebriefClient(
     var lastError: String = ""
         private set
 
+    /** Last stage the call reached, so the error card never blames the wrong step. */
+    @Volatile
+    var lastStage: String = ""
+        private set
+
     private suspend fun call(
         apiKey: String,
         systemPrompt: String,
         userText: String,
         audioFile: File?
     ): String? {
+        lastStage = "Sending request"
         val body = buildRequestBody(systemPrompt, userText, audioFile) ?: return null
         val url = "${GeminiConfig.REST_BASE}/models/${GeminiConfig.EVAL_MODEL_ID}:generateContent?key=$apiKey"
         return try {
+            lastStage = "Waiting for response"
             val response = engine.post(url, body)
+            lastStage = "Reading body"
             lastHttpCode = response.code
             lastHttpBody = Redactor.redact(response.body.take(600), apiKey).orEmpty()
             if (response.code !in 200..299) {
-                lastError = "HTTP ${response.code}"
+                lastError = httpMessage(response.code)
                 return null
             }
             lastError = ""
+            lastStage = "Parsing JSON"
             StructuredParser.textFromGenerateContent(response.body)
         } catch (io: IOException) {
             lastHttpCode = 0
-            lastError = "${io.javaClass.simpleName}: ${io.message}"
+            lastError = cleanMessage(io)
             null
         } catch (t: Throwable) {
             lastHttpCode = 0
-            lastError = "${t.javaClass.simpleName}: ${t.message}"
+            lastError = cleanMessage(t)
             null
         }
+    }
+
+    /** User-facing wording: no obfuscated class prefixes, no raw stack noise. */
+    private fun cleanMessage(t: Throwable): String = when (t) {
+        is java.net.SocketTimeoutException -> "Network timeout"
+        is java.net.UnknownHostException -> "No connection"
+        is java.net.ConnectException -> "Connection refused"
+        is javax.net.ssl.SSLException -> "Secure connection failed"
+        is java.io.IOException -> "Network error: ${t.message ?: "unknown"}"
+        else -> t.message?.takeIf { it.isNotBlank() } ?: "Unexpected error"
+    }
+
+    private fun httpMessage(code: Int): String = when (code) {
+        400 -> "HTTP 400 Bad request"
+        401, 403 -> "HTTP $code API key rejected"
+        404 -> "HTTP 404 Model not found"
+        413 -> "HTTP 413 Payload too large"
+        429 -> "HTTP 429 Rate limited"
+        in 500..599 -> "HTTP $code Server error"
+        else -> "HTTP $code"
     }
 
     fun buildRequestBody(systemPrompt: String, userText: String, audioFile: File?): String? {
