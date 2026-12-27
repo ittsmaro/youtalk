@@ -24,6 +24,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             val prefs by container.prefs.prefs.collectAsStateWithLifecycle(initialValue = null)
             val resolved = prefs ?: AppPrefs()
+            // API Setup is locked to Dark + Solar Yellow; every other screen follows the saved theme.
+            val lockedDark = !resolved.hasApiKey
+            val dark = lockedDark || resolved.theme == com.youtalk.app.core.theme.SurfaceTheme.DARK
+            val view = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.runtime.SideEffect {
+                val barColor = if (dark) 0xFF0D0D10.toInt() else 0xFFF7F5F0.toInt()
+                window.statusBarColor = barColor
+                window.navigationBarColor = barColor
+                androidx.core.view.WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
             YouTalkTheme(theme = resolved.theme, accent = resolved.accent) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
