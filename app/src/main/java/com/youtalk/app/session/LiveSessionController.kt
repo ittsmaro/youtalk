@@ -46,6 +46,9 @@ class LiveSessionController(
     private val _micLevel = MutableStateFlow(0f)
     private val _playbackLevel = MutableStateFlow(0f)
     private val _events = MutableSharedFlow<LiveEvent>(extraBufferCapacity = 256)
+    private val _awaitingGreeting = MutableStateFlow(false)
+    private var pendingOpener: String = ""
+    private var openerSent = false
     private val transcriptBuilder = StringBuilder()
     private val inputBuilder = StringBuilder()
 
@@ -56,21 +59,45 @@ class LiveSessionController(
     val diagnostics: StateFlow<LiveDiagnostics> = client.diagnostics
     val events: SharedFlow<LiveEvent> = _events.asSharedFlow()
 
+    /** True from setupComplete until the first model audio frame (shows "Starting conversation..."). */
+    val awaitingGreeting: StateFlow<Boolean> = _awaitingGreeting.asStateFlow()
+
     @Volatile
     var micMuted: Boolean = false
         private set
 
     var recordingEnabled: Boolean = true
 
-    /** Connects only. Audio hardware starts when [LiveEvent.Connected] arrives. */
-    fun start(config: LiveSessionConfig): Boolean {
+    /**
+     * Connects only. Audio hardware starts when [LiveEvent.Connected] arrives, and the opening
+     * turn is sent right after that so the model greets the learner first.
+     */
+    fun start(config: LiveSessionConfig, opener: String = ""): Boolean {
+        pendingOpener = opener
+        openerSent = false
+        _awaitingGreeting.value = false
         if (!focus.request()) return false
         eventJob?.cancel()
         eventJob = scope.launch {
             client.events.collect { event ->
                 when (event) {
-                    LiveEvent.Connected -> startAudio()
-                    is LiveEvent.Audio -> playback?.enqueue(event.pcm)
+                    LiveEvent.Connected -> {
+                        startAudio()
+                        if (pendingOpener.isNotBlank() &&
+                            com.youtalk.app.core.session.SessionRules.shouldSendOpening(
+                                stage = client.stage.value,
+                                alreadySent = openerSent
+                            )
+                        ) {
+                            openerSent = true
+                            _awaitingGreeting.value = true
+                            client.sendTurn(pendingOpener, turnComplete = true)
+                        }
+                    }
+                    is LiveEvent.Audio -> {
+                        _awaitingGreeting.value = false
+                        playback?.enqueue(event.pcm)
+                    }
                     is LiveEvent.InputTranscript -> {
                         inputBuilder.append(event.text).append(' ')
                         _events.emit(event)

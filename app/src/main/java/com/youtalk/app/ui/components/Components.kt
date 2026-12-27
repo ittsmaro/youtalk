@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -329,12 +330,17 @@ fun SegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalYouTalkColors.current
+    val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
+        com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
+    val trackColor = if (isLight) Color(0xFFEAE5DA) else Color(0xFF17171A)
+    val activeColor = if (isLight) Color(0xFFFFFFFF) else Color(0xFF24242A)
+    val activeText = if (isLight) colors.accentOnLight else colors.accent
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(colors.surfaceVariant)
+            .background(trackColor)
             .padding(4.dp)
     ) {
         val segment = maxWidth / options.size
@@ -348,8 +354,9 @@ fun SegmentedControl(
                 .offset(offset)
                 .width(segment)
                 .height(40.dp)
+                .then(if (isLight) Modifier.shadow(1.dp, RoundedCornerShape(20.dp)) else Modifier)
                 .clip(RoundedCornerShape(20.dp))
-                .background(colors.accent.copy(alpha = 0.18f))
+                .background(activeColor)
         )
         Row(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { index, label ->
@@ -366,10 +373,63 @@ fun SegmentedControl(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) colors.accent else colors.textSecondary
+                        color = if (selected) activeText else colors.textSecondary
                     )
                 }
             }
         }
+    }
+}
+
+
+/** Soft elevated secondary pill (Settings actions): no harsh outline, clear contrast. */
+@Composable
+fun ElevatedPill(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    filled: Boolean = false
+) {
+    val colors = LocalYouTalkColors.current
+    val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
+        com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "elevatedPill"
+    )
+    val container = when {
+        filled -> colors.accent
+        isLight -> Color(0xFFEFEAE0)
+        else -> Color(0xFF202024)
+    }
+    val contentColor = when {
+        filled -> colors.onAccent
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    Box(
+        modifier = modifier
+            .scale(scale)
+            .height(46.dp)
+            .clip(RoundedCornerShape(23.dp))
+            .background(if (enabled) container else container.copy(alpha = 0.5f))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1
+        )
     }
 }

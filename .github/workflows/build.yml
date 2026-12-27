@@ -78,8 +78,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="v1.0.2"
-          NOTES="YouTalk v1.0.2 — the orb now reacts to real speech (noise gate + speech gain curve + frame-synced draw), Debrief can no longer hang (bounded MediaCodec finalisation, 30 s evaluation timeout, diagnostic card with Retry / Copy Error / Back Home, short-session guard), the audio path is tightened against echo (MODE_IN_COMMUNICATION, AEC/NS, lean playback buffer with flush on barge-in), and the UI is rebuilt to match the v2 prototype: warm layered orb, calm muted-red End button with icons, shimmer skeletons, single-line voice chips. Includes YouTalk-release.apk (R8) and YouTalk-debug.apk."
+          TAG="v1.0.3"
+          NOTES="YouTalk v1.0.3 — the AI now speaks first right after setupComplete in all four modes (clientContent turn with turnComplete=true), the Live Room shows a real state caption under the orb (Connecting / Starting conversation / Listening / Speaking / Thinking / Muted - Data paused / Reconnecting n/3), Debrief can no longer hang (20 s budget with real OkHttp call cancellation, live elapsed timer, transcript-only retry, diagnostic card) and its clipped status text is fixed, the orb is now a soft borderless luminous light (no specular dot, no hard rim), plus Home and Settings polish. Includes YouTalk-release.apk (R8) and YouTalk-debug.apk."
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else

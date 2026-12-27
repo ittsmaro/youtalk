@@ -144,7 +144,10 @@ class PlacementViewModel(
                 languageCode = prefs.languageCode,
                 thinkingLevel = null
             )
-            val started = controller.start(config)
+            val started = controller.start(
+                config,
+                com.youtalk.app.core.session.SessionOpeners.PLACEMENT
+            )
             if (!started) {
                 error = "Couldn't start the microphone. Check the permission and try again."
                 return@launch

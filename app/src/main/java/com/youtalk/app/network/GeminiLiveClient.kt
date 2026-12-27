@@ -184,6 +184,32 @@ class GeminiLiveClient {
         runCatching { socket?.send(json.encodeToString(ClientMessage.serializer(), message)) }
     }
 
+    /**
+     * A real user turn with `turnComplete = true`: this is what makes the model speak first.
+     * Sent immediately after `setupComplete` (see LiveSessionController).
+     */
+    fun sendTurn(text: String, turnComplete: Boolean = true) {
+        if (text.isBlank()) return
+        if (_status.value != LiveStatus.LIVE) return
+        val message = ClientMessage(
+            clientContent = ClientContent(
+                turns = listOf(Content(role = "user", parts = listOf(Part(text = text)))),
+                turnComplete = turnComplete
+            )
+        )
+        try {
+            socket?.send(json.encodeToString(ClientMessage.serializer(), message))
+            lastActivityAt = System.currentTimeMillis()
+        } catch (t: Throwable) {
+            fail(
+                summary = "Could not send the opening turn",
+                stage = _stage.value,
+                exception = "${t.javaClass.simpleName}: ${t.message}",
+                retryable = false
+            )
+        }
+    }
+
     /** Silent background context update: never triggers a turn on its own. */
     fun sendContext(text: String) {
         if (text.isBlank()) return

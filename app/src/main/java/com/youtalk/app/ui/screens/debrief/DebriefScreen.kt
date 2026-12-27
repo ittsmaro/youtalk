@@ -107,6 +107,8 @@ class DebriefViewModel(
         private set
     var stage by mutableStateOf(DebriefStage.FINALIZING)
         private set
+    var elapsedSeconds by mutableStateOf(0)
+        private set
     var entity by mutableStateOf<DebriefEntity?>(null)
         private set
     var corrections by mutableStateOf<List<Correction>>(emptyList())
@@ -143,7 +145,14 @@ class DebriefViewModel(
         viewModelScope.launch {
             loading = true
             failure = null
+            elapsedSeconds = 0
             stage = DebriefStage.FINALIZING
+            val ticker = launch {
+                while (loading) {
+                    kotlinx.coroutines.delay(1_000)
+                    elapsedSeconds += 1
+                }
+            }
             val prefs = container.prefs.current()
             val profile = Prompts.Profile(
                 speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
@@ -172,12 +181,13 @@ class DebriefViewModel(
                     }
                 }
             }
+            ticker.cancel()
             stage = DebriefStage.PARSING
             val report = outcome?.getOrNull()
             if (report == null) {
                 val client = container.debriefClient
                 val exception = when {
-                    outcome == null -> "Timed out after 30 s"
+                    outcome == null -> "Timed out after 20 s"
                     outcome.exceptionOrNull() != null ->
                         "${outcome.exceptionOrNull()?.javaClass?.simpleName}: ${outcome.exceptionOrNull()?.message}"
                     else -> client.lastError
@@ -223,6 +233,81 @@ class DebriefViewModel(
         tooShort = false
         if (session == null) loadExisting() else generate()
     }
+
+    /** Retry without the audio attachment, straight from the transcript. */
+    fun retryTranscriptOnly() {
+        val current = session ?: return
+        viewModelScope.launch {
+            loading = true
+            failure = null
+            elapsedSeconds = 0
+            stage = DebriefStage.REQUEST
+            val prefs = container.prefs.current()
+            val profile = Prompts.Profile(
+                speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
+                ideasDepth = prefs.ideasDepth.ifBlank { "B2" },
+                primaryFocus = prefs.primaryFocus
+            )
+            val key = container.prefs.apiKey()
+            if (key.isNullOrBlank()) {
+                loading = false
+                failure = DebriefFailure(DebriefStage.REQUEST, exception = "No API key saved")
+                return@launch
+            }
+            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        container.debriefClient.debrief(
+                            apiKey = key,
+                            profile = profile,
+                            mode = current.mode,
+                            topic = current.topic,
+                            durationSeconds = current.durationSeconds,
+                            audioFile = null,
+                            transcript = current.transcript
+                        )
+                    }
+                }
+            }
+            val report = outcome?.getOrNull()
+            if (report == null) {
+                val client = container.debriefClient
+                failure = DebriefFailure(
+                    stage = DebriefStage.REQUEST,
+                    httpCode = client.lastHttpCode,
+                    httpBody = Redactor.redact(client.lastHttpBody, key).orEmpty(),
+                    exception = when {
+                        outcome == null -> "Timed out after 20 s"
+                        else -> client.lastError
+                    }
+                )
+                loading = false
+                return@launch
+            }
+            val id = withContext(Dispatchers.IO) {
+                runCatching {
+                    container.sessions.saveDebrief(
+                        mode = current.mode,
+                        topic = current.topic,
+                        durationSeconds = current.durationSeconds,
+                        report = report
+                    )
+                }.getOrNull()
+            }
+            runCatching { current.audioFile?.delete() }
+            if (id != null) {
+                val saved = withContext(Dispatchers.IO) { container.sessions.byId(id) }
+                entity = saved
+                corrections = container.sessions.correctionsOf(saved)
+                vocab = container.sessions.vocabOf(saved)
+                session = null
+                failure = null
+            } else {
+                failure = DebriefFailure(DebriefStage.SAVING, exception = "Could not save the debrief locally")
+            }
+            loading = false
+        }
+    }
 }
 
 @Composable
@@ -255,27 +340,32 @@ fun DebriefScreen(
         Spacer(Modifier.height(16.dp))
 
         if (viewModel.loading) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp),
-                contentAlignment = Alignment.Center
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    AudioReactiveOrb(
-                        mode = OrbMode.THINKING,
-                        accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
-                        modifier = Modifier.size(112.dp)
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    CenteredHint("Analyzing your speaking…")
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = viewModel.stage.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary
-                    )
-                }
+                AudioReactiveOrb(
+                    mode = OrbMode.THINKING,
+                    accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
+                    modifier = Modifier.size(112.dp)
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = "Analyzing your speaking…",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "${viewModel.stage.label} · ${viewModel.elapsedSeconds}s",
+                    style = MaterialTheme.typography.bodySmall.merge(TabularNumbers),
+                    color = colors.textSecondary,
+                    softWrap = true,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(4.dp))
             }
             Spacer(Modifier.height(16.dp))
             ShimmerCard()
@@ -335,22 +425,29 @@ fun DebriefScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SecondaryPill(
+                        text = "Retry Debrief",
+                        onClick = { viewModel.retry() },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SecondaryPill(
+                        text = "Try Transcript-Only",
+                        onClick = { viewModel.retryTranscriptOnly() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryPill(
                         text = "Copy Error",
                         onClick = { clipboard.setText(AnnotatedString(failure.render())) },
                         modifier = Modifier.weight(1f)
                     )
                     SecondaryPill(
-                        text = "Retry Debrief",
-                        onClick = { viewModel.retry() },
+                        text = "Back Home",
+                        onClick = onBackHome,
                         modifier = Modifier.weight(1f)
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                SecondaryPill(
-                    text = "Back Home",
-                    onClick = onBackHome,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
             Spacer(Modifier.height(24.dp))
             return@Column
@@ -463,7 +560,6 @@ fun DebriefScreen(
 /** Animated diagonal shimmer, ported from the prototype's .shimmer-bar. */
 @Composable
 private fun ShimmerCard() {
-    val colors = LocalYouTalkColors.current
     val transition = rememberInfiniteTransition(label = "shimmer")
     val shift by transition.animateFloat(
         initialValue = 0f,
@@ -471,8 +567,10 @@ private fun ShimmerCard() {
         animationSpec = infiniteRepeatable(tween(1_450), RepeatMode.Restart),
         label = "shimmerShift"
     )
-    val base = MaterialTheme.colorScheme.surface
-    val highlight = colors.hairline.copy(alpha = 0.55f)
+    val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
+        com.youtalk.app.core.theme.SurfaceTheme.WARM_PAPER
+    val base = if (isLight) Color(0xFFEFEAE0) else Color(0xFF17171A)
+    val highlight = if (isLight) Color(0xFFFAF8F3) else Color(0xFF24242A)
     SectionCard {
         Column {
             Box(

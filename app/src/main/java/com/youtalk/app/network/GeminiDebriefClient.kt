@@ -11,6 +11,8 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
@@ -24,27 +26,48 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** POST transport indirection so the debrief client can be exercised without a network. */
-interface PostTransport {
-    fun post(url: String, jsonBody: String): HttpResponse
+/**
+ * Suspend HTTP indirection. Cancelling the coroutine (e.g. `withTimeout`) cancels the OkHttp
+ * call through [kotlinx.coroutines.suspendCancellableCoroutine], so a stalled socket can never
+ * outlive the 20 s budget.
+ */
+interface HttpEngine {
+    suspend fun post(url: String, jsonBody: String): HttpResponse
 }
 
-class OkHttpPostTransport(
+class OkHttpEngine(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(25, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
         .build()
-) : PostTransport {
-    override fun post(url: String, jsonBody: String): HttpResponse {
-        val request = Request.Builder()
-            .url(url)
-            .post(jsonBody.toRequestBody("application/json".toMediaType()))
-            .build()
-        client.newCall(request).execute().use { response ->
-            return HttpResponse(response.code, response.body?.string().orEmpty())
+) : HttpEngine {
+    override suspend fun post(url: String, jsonBody: String): HttpResponse =
+        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+            val request = Request.Builder()
+                .url(url)
+                .post(jsonBody.toRequestBody("application/json".toMediaType()))
+                .build()
+            val call = client.newCall(request)
+            continuation.invokeOnCancellation {
+                runCatching { call.cancel() }
+            }
+            call.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    response.use { r ->
+                        if (continuation.isActive) {
+                            continuation.resume(
+                                HttpResponse(r.code, r.body?.string().orEmpty())
+                            )
+                        }
+                    }
+                }
+            })
         }
-    }
 }
 
 /**
@@ -52,8 +75,9 @@ class OkHttpPostTransport(
  * recording when it fits, otherwise falls back to the collected transcripts.
  */
 class GeminiDebriefClient(
-    private val transport: PostTransport = OkHttpPostTransport(),
-    private val maxInlineAudioBytes: Int = 6 * 1024 * 1024
+    private val engine: HttpEngine = OkHttpEngine(),
+    /** Above this size the base64 audio part is skipped and the transcript is used instead. */
+    private val maxInlineAudioBytes: Int = 1_500_000
 ) {
 
     suspend fun placement(
@@ -106,7 +130,7 @@ class GeminiDebriefClient(
     var lastError: String = ""
         private set
 
-    private fun call(
+    private suspend fun call(
         apiKey: String,
         systemPrompt: String,
         userText: String,
@@ -115,7 +139,7 @@ class GeminiDebriefClient(
         val body = buildRequestBody(systemPrompt, userText, audioFile) ?: return null
         val url = "${GeminiConfig.REST_BASE}/models/${GeminiConfig.EVAL_MODEL_ID}:generateContent?key=$apiKey"
         return try {
-            val response = transport.post(url, body)
+            val response = engine.post(url, body)
             lastHttpCode = response.code
             lastHttpBody = Redactor.redact(response.body.take(600), apiKey).orEmpty()
             if (response.code !in 200..299) {

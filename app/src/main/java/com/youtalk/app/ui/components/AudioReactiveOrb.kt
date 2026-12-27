@@ -22,13 +22,11 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.dp
 import com.youtalk.app.core.theme.AccentColor
-import com.youtalk.app.core.theme.OrbPalette
 import com.youtalk.app.core.theme.Palette
 import com.youtalk.app.core.theme.SurfaceTheme
 import com.youtalk.app.ui.theme.LocalSurfaceTheme
 import com.youtalk.app.ui.theme.YouTalkEasing
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -39,14 +37,17 @@ enum class OrbMode { IDLE, LISTENING, SPEAKING, THINKING, CONNECTING, MUTED }
 private fun lerp(from: Float, to: Float, t: Float) = from + (to - from) * t
 
 /**
- * Direct Compose port of the fluid orb in youtalk_prototype_v2.html.
+ * Luminous ambient-light orb — v1.0.3.
  *
- * Warm luminous layers (no muddy olive): wide ambient bloom, two counter-rotating organic blobs,
- * expanding harmonic wave halos while listening/speaking, tapered orbital arcs while
- * thinking/connecting, and a tactile spherical core with a top-left highlight.
+ * Deliberately NOT a glossy 3D marble: there is no white specular dot and no hard opaque rim.
+ * Four soft layers dissolve into the background:
+ *   1. a wide ambient aura fading to transparent,
+ *   2. two/three translucent breathing organic lobes,
+ *   3. a feathered luminous core that ends at alpha 0,
+ *   4. one or two hair-thin harmonic wave rings (or a single sweeping arc while thinking).
  *
- * Everything animates in a single Canvas draw phase driven by withFrameNanos, so it runs at the
- * display refresh rate without recomposing the screen.
+ * Everything is drawn from two frame-clock floats read inside the Canvas draw lambda, so the orb
+ * animates at display refresh rate without recomposing the screen.
  */
 @Composable
 fun AudioReactiveOrb(
@@ -62,7 +63,7 @@ fun AudioReactiveOrb(
     val glide = tween<Color>(durationMillis = 450, easing = YouTalkEasing)
     val hi by animateColorAsState(Color(palette.hi), glide, label = "orbHi")
     val mid by animateColorAsState(Color(palette.mid), glide, label = "orbMid")
-    val edge by animateColorAsState(Color(palette.edge), glide, label = "orbEdge")
+    val deep by animateColorAsState(Color(palette.edge), glide, label = "orbDeep")
     val halo by animateColorAsState(Color(palette.halo), glide, label = "orbHalo")
     val isLight = (theme ?: LocalSurfaceTheme.current) == SurfaceTheme.WARM_PAPER
 
@@ -76,7 +77,7 @@ fun AudioReactiveOrb(
 
     LaunchedEffect(mode) {
         var last = 0L
-        var smoothLevel = 0f
+        var smooth = 0f
         while (isActive) {
             withFrameNanos { now ->
                 if (last == 0L) {
@@ -89,10 +90,9 @@ fun AudioReactiveOrb(
                         OrbMode.SPEAKING -> playbackLevel()
                         else -> 0f
                     }.coerceIn(0f, 1f)
-                    // Asymmetric smoothing: fast attack, gentle decay.
-                    val coeff = if (target > smoothLevel) 0.35f else 0.10f
-                    smoothLevel = (smoothLevel + (target - smoothLevel) * coeff).coerceIn(0f, 1f)
-                    level.floatValue = smoothLevel
+                    val coeff = if (target > smooth) 0.35f else 0.10f
+                    smooth = (smooth + (target - smooth) * coeff).coerceIn(0f, 1f)
+                    level.floatValue = smooth
 
                     var tEnergy = 0.18f
                     var tScale = 1f
@@ -102,37 +102,36 @@ fun AudioReactiveOrb(
                     var tMute = 0f
                     when (mode) {
                         OrbMode.IDLE -> {
-                            tEnergy = 0.20f + 0.08f * sin(time.floatValue * 1.4f)
-                            tScale = 1f + 0.04f * sin(time.floatValue * 1.1f)
-                            tSpeed = 1.05f
+                            tEnergy = 0.18f + 0.05f * sin(time.floatValue * 1.1f)
+                            tScale = 1f + 0.025f * sin(time.floatValue * 0.9f)
+                            tSpeed = 0.9f
                         }
                         OrbMode.LISTENING -> {
-                            tEnergy = 0.26f + smoothLevel * 0.78f + 0.12f * sin(time.floatValue * 3.1f)
-                            tScale = 0.98f + smoothLevel * 0.12f
-                            tSpeed = 1.4f + smoothLevel * 1.4f
+                            tEnergy = 0.26f + smooth * 0.78f + 0.10f * sin(time.floatValue * 3.1f)
+                            tScale = 0.98f + smooth * 0.12f
+                            tSpeed = 1.4f + smooth * 1.4f
                         }
                         OrbMode.SPEAKING -> {
-                            val syllable = abs(sin(time.floatValue * 3.4f) * cos(time.floatValue * 1.9f))
-                            tEnergy = 0.42f + smoothLevel * 0.75f + syllable * 0.45f
-                            tScale = 1.02f + smoothLevel * 0.14f + syllable * 0.05f
-                            tSpeed = 2.0f + smoothLevel * 1.5f
+                            tEnergy = 0.42f + smooth * 0.75f
+                            tScale = 1.02f + smooth * 0.14f
+                            tSpeed = 2.0f + smooth * 1.5f
                         }
                         OrbMode.THINKING -> {
                             tEnergy = 0.22f
-                            tScale = 0.90f
-                            tSpeed = 1.65f
+                            tScale = 0.94f
+                            tSpeed = 1.5f
                             tThink = 1f
                         }
                         OrbMode.CONNECTING -> {
-                            tEnergy = 0.20f + 0.10f * sin(time.floatValue * 2.2f)
-                            tScale = 0.92f
-                            tSpeed = 1.45f
+                            tEnergy = 0.18f + 0.06f * sin(time.floatValue * 2.0f)
+                            tScale = 0.94f
+                            tSpeed = 1.3f
                             tConn = 1f
                         }
                         OrbMode.MUTED -> {
-                            tEnergy = 0.08f
-                            tScale = 0.87f
-                            tSpeed = 0.45f
+                            tEnergy = 0.06f
+                            tScale = 0.90f
+                            tSpeed = 0.4f
                             tMute = 1f
                         }
                     }
@@ -149,17 +148,14 @@ fun AudioReactiveOrb(
 
     Box(modifier = modifier) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Reading these frame states inside the draw lambda is what invalidates only draw.
             val t = time.floatValue
-            val e = energy.floatValue
-            val s = scale.floatValue
             val rms = level.floatValue
-            val dim = 1f - mute.floatValue * 0.58f
-            drawFluidOrb(
+            val dim = 1f - mute.floatValue * 0.55f
+            drawAmbientOrb(
                 mode = mode,
                 t = t,
-                energy = e,
-                scale = s,
+                energy = energy.floatValue,
+                scale = scale.floatValue,
                 rms = rms,
                 dim = dim,
                 thinkAlpha = think.floatValue,
@@ -167,36 +163,36 @@ fun AudioReactiveOrb(
                 isLight = isLight,
                 hi = hi,
                 mid = mid,
-                edge = edge,
+                deep = deep,
                 halo = halo
             )
             if (progress != null) {
                 val center = Offset(size.width / 2f, size.height / 2f)
                 val arcRadius = min(size.width, size.height) * 0.44f
                 drawArc(
-                    color = mid.copy(alpha = 0.16f),
+                    color = mid.copy(alpha = 0.12f),
                     startAngle = -90f,
                     sweepAngle = 360f,
                     useCenter = false,
                     topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
                     size = androidx.compose.ui.geometry.Size(arcRadius * 2, arcRadius * 2),
-                    style = Stroke(width = 2.5f.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 1.2f.dp.toPx(), cap = StrokeCap.Round)
                 )
                 drawArc(
-                    color = mid,
+                    color = mid.copy(alpha = 0.85f),
                     startAngle = -90f,
                     sweepAngle = 360f * progress.coerceIn(0f, 1f),
                     useCenter = false,
                     topLeft = Offset(center.x - arcRadius, center.y - arcRadius),
                     size = androidx.compose.ui.geometry.Size(arcRadius * 2, arcRadius * 2),
-                    style = Stroke(width = 2.5f.dp.toPx(), cap = StrokeCap.Round)
+                    style = Stroke(width = 1.4f.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
         }
     }
 }
 
-private fun DrawScope.drawFluidOrb(
+private fun DrawScope.drawAmbientOrb(
     mode: OrbMode,
     t: Float,
     energy: Float,
@@ -208,7 +204,7 @@ private fun DrawScope.drawFluidOrb(
     isLight: Boolean,
     hi: Color,
     mid: Color,
-    edge: Color,
+    deep: Color,
     halo: Color
 ) {
     val w = size.width
@@ -217,10 +213,9 @@ private fun DrawScope.drawFluidOrb(
     val cx = w / 2f
     val cy = h / 2f
     val minSide = min(w, h)
-    val baseR = minSide * 0.275f * scale
 
-    fun organicPath(radius: Float, amp: Float, phaseT: Float, phase: Float): Path {
-        val steps = 84
+    fun organic(radius: Float, amp: Float, phaseT: Float, phase: Float): Path {
+        val steps = 72
         val path = Path()
         for (i in 0..steps) {
             val ang = (i.toFloat() / steps) * (PI.toFloat() * 2f)
@@ -236,116 +231,95 @@ private fun DrawScope.drawFluidOrb(
         return path
     }
 
-    // 1. Wide soft ambient bloom (never olive).
-    val bloomR = minSide * 0.495f
+    // 1. Outer ambient aura — dissolves into the background, zero hard rim.
+    val auraRadius = minSide * 0.5f
     drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0.0f to halo.copy(alpha = (if (isLight) 0.34f else 0.36f) * dim),
-                0.42f to edge.copy(alpha = (if (isLight) 0.12f else 0.16f) * dim),
-                0.76f to edge.copy(alpha = 0.03f * dim),
-                1.0f to edge.copy(alpha = 0f)
+                0.0f to halo.copy(alpha = (0.22f + rms * 0.14f) * dim),
+                0.55f to mid.copy(alpha = 0.06f * dim),
+                1.0f to Color.Transparent
             ),
             center = Offset(cx, cy),
-            radius = bloomR
+            radius = auraRadius
         ),
-        radius = bloomR,
+        radius = auraRadius,
         center = Offset(cx, cy)
     )
 
-    // 2. Two counter-rotating organic blobs.
-    val blobAmp = (2.6f + energy * (minSide * 0.052f)) * dim
-    drawPath(
-        path = organicPath(baseR * 1.18f, blobAmp * 1.15f, t * 0.9f, 0.6f),
+    // 2. Translucent breathing organic lobes (no wireframe borders).
+    val lobeBase = minSide * 0.30f * scale
+    val expansion = rms * 18f
+    val lobes = if (mode == OrbMode.SPEAKING) 3 else 2
+    for (i in 0 until lobes) {
+        val phase = i * 2.1f
+        val drift = if (i % 2 == 0) 1f else -1f
+        val radius = lobeBase * (1f + i * 0.14f) + expansion * (0.6f + i * 0.2f)
+        val path = organic(radius, 4f + energy * 10f + expansion * 0.4f, t * drift * (0.85f + i * 0.15f), phase)
+        val alpha = (0.30f - i * 0.04f).coerceAtLeast(0.18f) * dim
+        drawPath(
+            path = path,
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to (if (i == 0) mid else hi).copy(alpha = alpha),
+                    0.62f to mid.copy(alpha = alpha * 0.55f),
+                    1.0f to Color.Transparent
+                ),
+                center = Offset(
+                    cx + sin(t * 0.6f + phase) * 6f,
+                    cy + cos(t * 0.5f + phase) * 6f
+                ),
+                radius = radius * 1.25f
+            )
+        )
+    }
+
+    // 3. Feathered luminous core — ends at alpha 0, so the sphere melts into the background.
+    val coreRadius = minSide * 0.33f * (1f + rms * 0.22f) * scale
+    drawCircle(
         brush = Brush.radialGradient(
             colorStops = arrayOf(
-                0.0f to mid.copy(alpha = 0.22f * dim),
-                0.65f to edge.copy(alpha = 0.14f * dim),
-                1.0f to edge.copy(alpha = 0f)
+                0.0f to hi.copy(alpha = (if (isLight) 0.92f else 1f) * dim),
+                0.48f to mid.copy(alpha = 0.96f * dim),
+                0.78f to deep.copy(alpha = 0.70f * dim),
+                1.0f to deep.copy(alpha = 0f)
             ),
             center = Offset(cx, cy),
-            radius = baseR * 1.38f
-        )
-    )
-    drawPath(
-        path = organicPath(baseR * 1.07f, blobAmp * 0.88f, -t * 1.15f, 2.1f),
-        brush = Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to hi.copy(alpha = 0.24f * dim),
-                0.58f to mid.copy(alpha = 0.22f * dim),
-                1.0f to edge.copy(alpha = 0f)
-            ),
-            center = Offset(cx, cy),
-            radius = baseR * 1.24f
-        )
+            radius = coreRadius
+        ),
+        radius = coreRadius,
+        center = Offset(cx, cy)
     )
 
-    // 3. Expanding harmonic wave halos while listening / speaking.
+    // 4. Hair-thin harmonic rings while listening/speaking, one sweeping arc while thinking.
     if (mode == OrbMode.LISTENING || mode == OrbMode.SPEAKING) {
-        val waves = if (mode == OrbMode.SPEAKING) 2 else 1
-        for (i in 0 until waves) {
-            val prog = ((t * 0.42f + i * 0.5f) % 1f)
-            val r = baseR * (1.06f + prog * (0.48f + rms * 0.18f))
-            val alpha = (1f - prog) * (0.28f + energy * 0.18f) * dim
+        val rings = if (mode == OrbMode.SPEAKING) 2 else 1
+        for (i in 0 until rings) {
+            val prog = ((t * 0.30f + i * 0.5f) % 1f)
+            val r = coreRadius * (1.05f + prog * (0.42f + rms * 0.20f))
+            val alpha = ((1f - prog) * (0.22f + rms * 0.16f)).coerceIn(0f, 0.38f) * dim
             drawPath(
-                path = organicPath(r, blobAmp * 0.55f, t * 1.3f, i * 1.8f),
-                color = mid.copy(alpha = alpha.coerceIn(0f, 1f)),
-                style = Stroke(width = 1.6f.dp.toPx() * (1f - prog * 0.4f))
+                path = organic(r, 3f + energy * 6f, t * 1.2f, i * 1.7f),
+                color = mid.copy(alpha = alpha),
+                style = Stroke(width = 1.2f.dp.toPx())
             )
         }
     }
 
-    // 4. Tapered rotating orbital arcs while thinking / connecting.
-    val arcAlpha = maxOf(thinkAlpha, connAlpha * 0.85f)
+    val arcAlpha = maxOf(thinkAlpha, connAlpha * 0.8f)
     if (arcAlpha > 0.02f) {
-        rotate(degrees = (t * 1.45f) * (180f / PI.toFloat()), pivot = Offset(cx, cy)) {
+        rotate(degrees = (t * 40f), pivot = Offset(cx, cy)) {
             drawArc(
-                color = mid.copy(alpha = 0.86f * arcAlpha),
+                color = mid.copy(alpha = 0.55f * arcAlpha),
                 startAngle = 0f,
-                sweepAngle = 180f * (if (connAlpha > 0.4f) 0.52f else 0.72f),
+                sweepAngle = 96f,
                 useCenter = false,
-                topLeft = Offset(cx - baseR * 1.42f, cy - baseR * 1.42f),
-                size = androidx.compose.ui.geometry.Size(baseR * 2.84f, baseR * 2.84f),
-                style = Stroke(width = 2.6f.dp.toPx(), cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = if (isLight) {
-                    Color(0xFF17171A).copy(alpha = 0.26f * arcAlpha)
-                } else {
-                    Color(0xFFF5F5F7).copy(alpha = 0.34f * arcAlpha)
-                },
-                startAngle = 180f,
-                sweepAngle = 180f * 0.36f,
-                useCenter = false,
-                topLeft = Offset(cx - baseR * 1.42f, cy - baseR * 1.42f),
-                size = androidx.compose.ui.geometry.Size(baseR * 2.84f, baseR * 2.84f),
-                style = Stroke(width = 1.8f.dp.toPx(), cap = StrokeCap.Round)
+                topLeft = Offset(cx - coreRadius * 1.18f, cy - coreRadius * 1.18f),
+                size = androidx.compose.ui.geometry.Size(coreRadius * 2.36f, coreRadius * 2.36f),
+                style = Stroke(width = 1.3f.dp.toPx(), cap = StrokeCap.Round)
             )
         }
     }
-
-    // 5. Tactile luminous core with a top-left highlight.
-    val coreAmp = (1.1f + energy * (minSide * 0.022f)) * dim
-    val corePath = organicPath(baseR, coreAmp, t * 1.15f, 0.2f)
-    val coreCenter = Offset(cx - baseR * 0.30f, cy - baseR * 0.32f)
-    val coreBrush = if (mode == OrbMode.MUTED) {
-        Brush.radialGradient(
-            colorStops = arrayOf(
-                0.0f to (if (isLight) Color(0xFFE6E2D9) else Color(0xFF4E4E5A)),
-                0.55f to (if (isLight) Color(0xFFCFCAC0) else Color(0xFF31313A)),
-                1.0f to (if (isLight) Color(0xFFB7B2A8) else Color(0xFF1E1E24))
-            ),
-            center = coreCenter,
-            radius = baseR * 1.12f
-        )
-    } else {
-        Brush.radialGradient(
-            colorStops = arrayOf(0.0f to hi, 0.42f to mid, 1.0f to edge),
-            center = coreCenter,
-            radius = baseR * 1.12f
-        )
-    }
-    drawPath(path = corePath, brush = coreBrush)
 }
 
 /** Convenience: 0..1 progress for a round timer. */

@@ -12,6 +12,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,7 @@ import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -116,6 +117,17 @@ class LiveRoomViewModel(
         private set
     var modelSpeaking by mutableStateOf(false)
         private set
+    var awaitingGreeting by mutableStateOf(false)
+        private set
+    var reconnectAttempt by mutableStateOf(0)
+        private set
+    var hintBusy by mutableStateOf(false)
+        private set
+    var activeTopic by mutableStateOf("")
+        private set
+    var roundFlash by mutableStateOf(0)
+        private set
+    private var lastRoundIndex = 0
     private var speakingJob: kotlinx.coroutines.Job? = null
     val transcriptLines: SnapshotStateList<String> = mutableStateListOf()
     val micLevel = controller.micLevel
@@ -128,6 +140,9 @@ class LiveRoomViewModel(
             controller.status.collectLatest { status = it }
         }
         viewModelScope.launch {
+            controller.awaitingGreeting.collectLatest { awaitingGreeting = it }
+        }
+        viewModelScope.launch {
             controller.events.collectLatest { event ->
                 when (event) {
                     is LiveEvent.Audio -> markSpeaking()
@@ -135,6 +150,7 @@ class LiveRoomViewModel(
                     is LiveEvent.OutputTranscript -> transcriptLines.add("YouTalk · ${event.text.trim()}")
                     is LiveEvent.Failed -> diagnostics = event.diagnostics
                     LiveEvent.TurnComplete, LiveEvent.Interrupted -> modelSpeaking = false
+                    is LiveEvent.Reconnecting -> reconnectAttempt = event.attempt
                     is LiveEvent.InactivityPaused -> error = "Paused after a quiet spell. Tap Resume."
                     else -> Unit
                 }
@@ -157,7 +173,8 @@ class LiveRoomViewModel(
                 ideasDepth = prefs.ideasDepth.ifBlank { "B2" },
                 primaryFocus = prefs.primaryFocus
             )
-            val effectiveTopic = topic.ifBlank { "anything the learner wants to talk about" }
+            val effectiveTopic = com.youtalk.app.core.session.SessionOpeners.resolveTopic(mode, topic)
+            activeTopic = effectiveTopic
             val systemPrompt = when (mode) {
                 "DRILL" -> Prompts.drill(profile, effectiveTopic, 0)
                 "DEEP_TOPIC" -> Prompts.deepTopic(profile, effectiveTopic)
@@ -170,7 +187,12 @@ class LiveRoomViewModel(
                 languageCode = prefs.languageCode,
                 thinkingLevel = if (mode == "DEEP_TOPIC") "MEDIUM" else null
             )
-            val started = controller.start(config)
+            val opener = com.youtalk.app.core.session.SessionOpeners.forMode(
+                mode = mode,
+                topic = effectiveTopic,
+                ideasDepth = profile.ideasDepth
+            )
+            val started = controller.start(config, opener)
             if (!started) {
                 error = "Couldn't start the microphone. Check the permission and try again."
                 return@launch
@@ -195,8 +217,12 @@ class LiveRoomViewModel(
             delay(250)
             val state = drillTimer.tick(250)
             drillState = state
+            if (state.roundIndex != lastRoundIndex) {
+                lastRoundIndex = state.roundIndex
+                roundFlash += 1
+            }
             if (drillTimer.roundChanged && state.round != com.youtalk.app.core.drill.DrillRound.DONE) {
-                controller.sendContext(Prompts.contextDrillRound(state.roundIndex, topic))
+                controller.sendContext(Prompts.contextDrillRound(state.roundIndex, effectiveTopic))
             }
         }
     }
@@ -224,6 +250,8 @@ class LiveRoomViewModel(
     }
 
     fun requestHint() {
+        if (hintBusy) return
+        hintBusy = true
         viewModelScope.launch {
             val prefs = container.prefs.current()
             val profile = Prompts.Profile(
@@ -233,6 +261,7 @@ class LiveRoomViewModel(
             )
             controller.sendContext(Prompts.hint(profile))
             hintVisible = true
+            hintBusy = false
             delay(3_500)
             hintVisible = false
         }
@@ -339,6 +368,25 @@ fun LiveRoomScreen(
         onDispose { viewModel.abort() }
     }
 
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    LaunchedEffect(viewModel.roundFlash) {
+        if (viewModel.roundFlash > 0) {
+            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+        }
+    }
+
+    val caption = when {
+        viewModel.status == LiveStatus.CONNECTING -> "Connecting…"
+        viewModel.status == LiveStatus.RECONNECTING ->
+            "Reconnecting (${viewModel.reconnectAttempt.coerceAtLeast(1)}/3)…"
+        viewModel.status == LiveStatus.ERROR -> "Connection problem"
+        viewModel.muted -> "Muted · Data paused"
+        viewModel.awaitingGreeting -> "Starting conversation…"
+        viewModel.modelSpeaking -> "Speaking"
+        viewModel.status == LiveStatus.LIVE -> "Listening"
+        else -> "Connecting…"
+    }
+
     val modeLabel = when (mode) {
         "DRILL" -> "4-3-2 Drill"
         "DEEP_TOPIC" -> "Deep Topic"
@@ -390,9 +438,28 @@ fun LiveRoomScreen(
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { viewModel.toggleTranscript() }) {
                 Icon(
-                    imageVector = Icons.Rounded.Subtitles,
+                    imageVector = Icons.Outlined.ChatBubbleOutline,
                     contentDescription = "Transcript",
+                    modifier = Modifier.size(21.dp),
                     tint = if (viewModel.transcriptVisible) colors.accent else colors.textSecondary
+                )
+            }
+        }
+
+        if (viewModel.activeTopic.isNotBlank()) {
+            Box(
+                modifier = Modifier
+                    .padding(top = 10.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = viewModel.activeTopic,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
             }
         }
@@ -417,8 +484,14 @@ fun LiveRoomScreen(
                         )
                     } else null
                 )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = caption,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (viewModel.muted) colors.textSecondary else MaterialTheme.colorScheme.onBackground
+                )
                 if (viewModel.isDrill) {
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = DrillTimer.format(viewModel.drillState.remainingMs),
                         style = MaterialTheme.typography.headlineMedium.merge(TabularNumbers),
@@ -431,7 +504,7 @@ fun LiveRoomScreen(
                     )
                 }
                 AnimatedVisibility(
-                    visible = viewModel.hintVisible,
+                    visible = viewModel.hintVisible || viewModel.hintBusy,
                     enter = fadeIn(tween(220)),
                     exit = fadeOut(tween(220))
                 ) {
@@ -439,10 +512,11 @@ fun LiveRoomScreen(
                         modifier = Modifier
                             .padding(top = 16.dp)
                             .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceVariant.copy(alpha = 0.7f))
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            text = "Hint sent — take it from here.",
+                            text = if (viewModel.hintBusy) "Getting a quick hint…" else "Hint sent — take it from here.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )

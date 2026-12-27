@@ -26,7 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -119,8 +119,9 @@ fun HomeScreen(
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { showSettings = true }) {
                 Icon(
-                    imageVector = Icons.Rounded.Settings,
+                    imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
+                    modifier = Modifier.size(22.dp),
                     tint = colors.textSecondary
                 )
             }
@@ -169,19 +170,12 @@ fun HomeScreen(
                     }
                 }
             )
-            Spacer(Modifier.height(10.dp))
-            Divider()
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = mode.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary
-                )
-                Spacer(Modifier.weight(1f))
                 Chip(
                     text = "Pick for me",
                     selected = false,
@@ -252,6 +246,15 @@ fun HomeScreen(
 
 @Composable
 private fun ModeSelector(selectedIndex: Int, onSelect: (Int) -> Unit) {
+    com.youtalk.app.ui.components.SegmentedControl(
+        options = TALK_MODES.map { it.label },
+        selectedIndex = selectedIndex,
+        onSelect = onSelect
+    )
+}
+
+@Composable
+private fun LegacyModeSelector(selectedIndex: Int, onSelect: (Int) -> Unit) {
     val colors = LocalYouTalkColors.current
     BoxWithConstraints(
         modifier = Modifier

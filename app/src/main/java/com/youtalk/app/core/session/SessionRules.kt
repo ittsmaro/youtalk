@@ -9,8 +9,15 @@ object SessionRules {
     fun isTooShort(durationSeconds: Int, transcript: String): Boolean =
         durationSeconds < MIN_DEBRIEF_SECONDS && transcript.isBlank()
 
+    /**
+     * The opening turn may only be sent once the session is actually live (i.e. after
+     * `setupComplete`), and only once per connection.
+     */
+    fun shouldSendOpening(stage: com.youtalk.app.network.LiveStage, alreadySent: Boolean): Boolean =
+        stage == com.youtalk.app.network.LiveStage.LIVE && !alreadySent
+
     /** Evaluation calls are bounded so the UI can never wait forever. */
-    const val EVAL_TIMEOUT_MS = 30_000L
+    const val EVAL_TIMEOUT_MS = 20_000L
 
     /** Audio finalisation is bounded so a stuck MediaCodec cannot block the report. */
     const val RECORDER_TIMEOUT_MS = 3_000L

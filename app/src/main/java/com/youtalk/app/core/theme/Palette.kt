@@ -59,10 +59,10 @@ object Palette {
     )
 
     private val orbPalettes = mapOf(
-        AccentColor.YELLOW to OrbPalette(0xFFFFF8CC, 0xFFFFD60A, 0xFFFF9F0A, 0xFFFFBE0B),
-        AccentColor.TEAL to OrbPalette(0xFFCCFAF5, 0xFF2EC4B6, 0xFF0D9488, 0xFF2EC4B6),
-        AccentColor.COBALT to OrbPalette(0xFFDBEAFE, 0xFF3B82F6, 0xFF6366F1, 0xFF3B82F6),
-        AccentColor.CORAL to OrbPalette(0xFFFFE2DA, 0xFFFF6B57, 0xFFF43F5E, 0xFFFF6B57)
+        AccentColor.YELLOW to OrbPalette(0xFFFFF4B8, 0xFFFFD60A, 0xFFF59E0B, 0xFFFFBE0B),
+        AccentColor.TEAL to OrbPalette(0xFFC8FFF8, 0xFF2EC4B6, 0xFF0F9B8E, 0xFF2EC4B6),
+        AccentColor.COBALT to OrbPalette(0xFFCFE4FF, 0xFF3B82F6, 0xFF2563EB, 0xFF3B82F6),
+        AccentColor.CORAL to OrbPalette(0xFFFFD5CE, 0xFFFF6B57, 0xFFE84E38, 0xFFFF6B57)
     )
 
     fun orb(accent: AccentColor): OrbPalette = orbPalettes.getValue(accent)

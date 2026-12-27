@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
@@ -52,6 +53,7 @@ import com.youtalk.app.ui.components.AccentSwatch
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.Chip
 import com.youtalk.app.ui.components.Divider
+import com.youtalk.app.ui.components.ElevatedPill
 import com.youtalk.app.ui.components.SecondaryPill
 import com.youtalk.app.ui.components.SegmentedControl
 import com.youtalk.app.ui.theme.LocalYouTalkColors
@@ -67,6 +69,8 @@ fun SettingsBottomSheet(
 ) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current == SurfaceTheme.WARM_PAPER
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -113,7 +117,7 @@ fun SettingsBottomSheet(
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SecondaryPill(
+                ElevatedPill(
                     text = if (prefs.hasApiKey) "Edit / Replace Key" else "Add Key",
                     onClick = {
                         keyDraft = ""
@@ -122,7 +126,7 @@ fun SettingsBottomSheet(
                     },
                     modifier = Modifier.weight(1f)
                 )
-                SecondaryPill(
+                ElevatedPill(
                     text = "Get free API key",
                     onClick = {
                         runCatching {
@@ -188,6 +192,7 @@ fun SettingsBottomSheet(
             Spacer(Modifier.height(10.dp))
             androidx.compose.foundation.lazy.LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(end = 20.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(GeminiConfig.PREBUILT_VOICES.size) { index ->
@@ -203,6 +208,9 @@ fun SettingsBottomSheet(
                             .height(36.dp)
                             .clickable {
                                 voiceDraft = name
+                                haptic.performHapticFeedback(
+                                    androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress
+                                )
                                 scope.launch { container.prefs.setVoice(name) }
                             }
                     ) {
@@ -255,8 +263,9 @@ fun SettingsBottomSheet(
                         }
                     }
                 )
-                SecondaryPill(
+                ElevatedPill(
                     text = "Save",
+                    filled = voiceDraft.trim().isNotEmpty() && voiceDraft.trim() != prefs.voice,
                     onClick = {
                         scope.launch {
                             container.prefs.setVoice(voiceDraft.trim().ifBlank { GeminiConfig.DEFAULT_VOICE })
@@ -285,7 +294,12 @@ fun SettingsBottomSheet(
                 }
                 Switch(
                     checked = prefs.showTranscriptDefault,
-                    onCheckedChange = { scope.launch { container.prefs.setShowTranscriptDefault(it) } }
+                    onCheckedChange = { scope.launch { container.prefs.setShowTranscriptDefault(it) } },
+                    colors = androidx.compose.material3.SwitchDefaults.colors(
+                        uncheckedTrackColor = if (isLight) Color(0xFFD5CFC2) else Color(0xFF2A2A2F),
+                        uncheckedThumbColor = if (isLight) Color.White else Color(0xFF8E8E99),
+                        uncheckedBorderColor = Color.Transparent
+                    )
                 )
             }
 
