@@ -71,12 +71,12 @@ fun HomeScreen(
     container: AppContainer,
     prefs: AppPrefs,
     onStartSpeaking: (String) -> Unit,
-    onRedoPlacement: () -> Unit
+    onRedoPlacement: () -> Unit,
+    onOpenSettings: () -> Unit = {}
 ) {
     val colors = LocalYouTalkColors.current
     var modeIndex by rememberSaveable { mutableStateOf(0) }
     var topic by rememberSaveable { mutableStateOf("") }
-    var showSettings by remember { mutableStateOf(false) }
     val latestDebrief by container.sessions.latestDebrief.collectAsStateWithLifecycle(initialValue = null)
     val warmUp = remember(latestDebrief) { container.sessions.warmUpLine(latestDebrief) }
     val mode = TALK_MODES[modeIndex]

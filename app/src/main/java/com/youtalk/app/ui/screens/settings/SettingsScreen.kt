@@ -63,6 +63,7 @@ import com.youtalk.app.core.config.GeminiConfig
 import com.youtalk.app.core.theme.AccentColor
 import com.youtalk.app.core.theme.Palette
 import com.youtalk.app.core.theme.SurfaceTheme
+import com.youtalk.app.core.theme.label
 import com.youtalk.app.data.prefs.AppPrefs
 import com.youtalk.app.network.KeyValidationResult
 import com.youtalk.app.ui.components.AccentSwatch
