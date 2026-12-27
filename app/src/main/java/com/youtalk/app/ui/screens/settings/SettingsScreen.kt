@@ -232,16 +232,13 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         // ---- 3. api key ----
-        SectionLabel("GEMINI API KEY")
-        Spacer(Modifier.height(10.dp))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
-                .padding(16.dp)
-        ) {
+        SettingsCard {
+            Text(
+                text = "Gemini API Key",
+                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (prefs.hasApiKey) {
                     Box(
@@ -390,8 +387,13 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         // ---- 4. voice ----
-        SectionLabel("AI VOICE")
-        Spacer(Modifier.height(10.dp))
+        SettingsCard {
+            Text(
+                text = "AI Voice",
+                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(12.dp))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(end = 20.dp),
@@ -475,6 +477,7 @@ fun SettingsScreen(
                 },
                 modifier = Modifier.width(96.dp)
             )
+        }
         }
 
         Spacer(Modifier.height(22.dp))

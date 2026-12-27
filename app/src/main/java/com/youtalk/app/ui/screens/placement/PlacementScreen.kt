@@ -615,12 +615,6 @@ fun PlacementScreen(
                 }
             }
             Spacer(Modifier.height(10.dp))
-            Text(
-                text = "About 3–4 minutes. Speak naturally — this only sets your starting pace.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center
-            )
         }
 
         Spacer(Modifier.height(24.dp))

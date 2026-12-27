@@ -611,7 +611,7 @@ fun DebriefScreen(
                                 Text(
                                     text = "“${item.youSaid}”",
                                     style = YouTalkType.body,
-                                    color = colors.textSecondary
+                                    color = colors.textDim
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(

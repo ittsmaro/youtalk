@@ -114,7 +114,7 @@ fun HomeScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text = prefs.levelLabel.ifBlank { "B1 / B2+" },
+                    text = prefs.levelLabel.takeIf { it.isNotBlank() && it != "Unrated" } ?: "B1 / B2+",
                     style = YouTalkType.cardLabel,
                     color = colors.textSecondary
                 )
