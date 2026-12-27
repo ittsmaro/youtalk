@@ -111,14 +111,14 @@ fun MorphingThreadVisualizer(
 
             ThreadState.LISTENING -> {
                 val weights = floatArrayOf(0.45f, 0.78f, 1f, 0.78f, 0.45f)
-                val breathe = 0.30f + 0.10f * (0.5f + 0.5f * sin(t * (2f * PI.toFloat() / 2.2f)))
+                val breathe = 0.42f + 0.10f * (0.5f + 0.5f * sin(t * (2f * PI.toFloat() / 2.2f)))
                 val level = (breathe + smoothed * 0.70f).coerceIn(0.15f, 1f)
                 drawBars(
                     weights = weights,
                     barWidth = dp(8f) * scale,
                     gap = dp(9f) * scale,
-                    minHeight = dp(14f) * scale,
-                    maxHeight = dp(68f) * scale,
+                    minHeight = dp(22f) * scale,
+                    maxHeight = dp(76f) * scale,
                     level = level,
                     cx = cx,
                     cy = cy,
