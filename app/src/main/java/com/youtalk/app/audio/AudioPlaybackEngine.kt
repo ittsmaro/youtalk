@@ -22,10 +22,43 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class AudioPlaybackEngine {
 
+    private companion object {
+        const val LIMIT_CEILING = 26_000
+    }
+
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
     private val queue = LinkedBlockingQueue<ByteArray>(4)
+    private val primed = AtomicBoolean(false)
+    private var primedBytes = 0
+
+    /** ~120 ms of 24 kHz mono PCM16: enough to start smoothly, short enough to stay in sync. */
+    private val prebufferBytes = 24_000 / 1000 * 120 * 2
+
+    /** Gentle software ceiling so the model voice stays level instead of pumping. */
+    private fun limit(pcm: ByteArray): ByteArray {
+        var peak = 0
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val v = ((pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)).toShort().toInt()
+            val a = if (v == Short.MIN_VALUE.toInt()) 32767 else kotlin.math.abs(v)
+            if (a > peak) peak = a
+            i += 2
+        }
+        if (peak <= LIMIT_CEILING) return pcm
+        val gain = LIMIT_CEILING.toFloat() / peak
+        val out = ByteArray(pcm.size)
+        i = 0
+        while (i + 1 < pcm.size) {
+            val v = ((pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)).toShort().toInt()
+            val scaled = (v * gain).toInt().coerceIn(-32768, 32767).toShort()
+            out[i] = (scaled.toInt() and 0xFF).toByte()
+            out[i + 1] = ((scaled.toInt() shr 8) and 0xFF).toByte()
+            i += 2
+        }
+        return out
+    }
     private val running = AtomicBoolean(false)
     private val smoother = RmsSmoother()
     private var track: AudioTrack? = null
@@ -68,7 +101,9 @@ class AudioPlaybackEngine {
         }
         track = audioTrack
         running.set(true)
-        audioTrack.play()
+        primed.set(false)
+        primedBytes = 0
+        // play() happens once ~120 ms is buffered, so the first word is never clipped
         thread = Thread({ loop(audioTrack) }, "youtalk-playback").apply {
             priority = Thread.MAX_PRIORITY
             start()
@@ -84,7 +119,13 @@ class AudioPlaybackEngine {
                 break
             }
             if (chunk.isEmpty()) continue
-            runCatching { audioTrack.write(chunk, 0, chunk.size) }
+            if (!primed.get()) {
+                primedBytes += chunk.size
+                if (primedBytes < prebufferBytes) continue
+                primed.set(true)
+                runCatching { audioTrack.play() }
+            }
+            runCatching { audioTrack.write(limit(chunk), 0, chunk.size) }
             _level.value = smoother.next(Rms.visualFromPcm16(chunk))
         }
     }
@@ -98,6 +139,8 @@ class AudioPlaybackEngine {
     /** Barge-in / mute / end: drop queued audio and flush what is already in the track. */
     fun interrupt() {
         queue.clear()
+        primed.set(false)
+        primedBytes = 0
         track?.let { audioTrack ->
             runCatching { audioTrack.pause() }
             runCatching { audioTrack.flush() }

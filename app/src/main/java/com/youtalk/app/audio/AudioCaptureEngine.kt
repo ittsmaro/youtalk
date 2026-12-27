@@ -5,6 +5,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import com.youtalk.app.core.audio.Rms
@@ -30,6 +31,7 @@ class AudioCaptureEngine(
     private val smoother = RmsSmoother()
     private var record: AudioRecord? = null
     private var aec: AcousticEchoCanceler? = null
+    private var agc: AutomaticGainControl? = null
     private var ns: NoiseSuppressor? = null
     private var thread: Thread? = null
 
@@ -80,6 +82,12 @@ class AudioCaptureEngine(
                 }
             }
             runCatching {
+                if (AutomaticGainControl.isAvailable()) {
+                    agc = AutomaticGainControl.create(sessionId)?.apply { enabled = false }
+                    android.util.Log.i("YouTalkAudio", "AGC available; kept disabled for stable gain")
+                }
+            }
+            runCatching {
                 if (NoiseSuppressor.isAvailable()) {
                     ns = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
                 }
@@ -112,6 +120,7 @@ class AudioCaptureEngine(
             runCatching { rec.release() }
         }
         record = null
+        agc?.let { runCatching { it.release() } }
         aec?.let { runCatching { it.release() } }
         ns?.let { runCatching { it.release() } }
         aec = null
