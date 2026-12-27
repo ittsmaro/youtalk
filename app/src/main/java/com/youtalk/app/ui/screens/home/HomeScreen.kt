@@ -218,6 +218,7 @@ fun HomeScreen(
                 }
             )
             Spacer(Modifier.width(8.dp))
+            val chipInk = MaterialTheme.colorScheme.onBackground
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
@@ -240,13 +241,13 @@ fun HomeScreen(
                         lineTo(2 * s, 12 * s); lineTo(9.5f * s, 9.5f * s)
                         close()
                     }
-                    drawPath(path, color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground)
+                    drawPath(path, color = chipInk)
                 }
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = "Pick for me",
                     style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp),
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onBackground
+                    color = chipInk
                 )
             }
         }
