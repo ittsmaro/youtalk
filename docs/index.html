@@ -284,6 +284,12 @@
     .stack { gap: 14px; }
     .card { padding: 20px 22px; }
   }
+  @media (max-width: 479px) {
+    .row { flex-direction: column; gap: 2px; }
+    .row .k { min-width: 0; }
+    .card { padding: 16px 18px; }
+    .appearance { gap: 12px; }
+  }
   @media (prefers-reduced-motion: reduce) {
     * { transition-duration: 1ms !important; animation: none !important; }
   }
