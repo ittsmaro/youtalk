@@ -27,6 +27,26 @@ class RmsTest {
     }
 
     @Test
+    fun `quiet speech is lifted by the gain curve`() {
+        val quiet = Rms.toVisual(0.05f)
+        assertTrue("quiet speech should be clearly visible, was $quiet", quiet > 0.30f)
+        assertTrue(quiet <= 1f)
+    }
+
+    @Test
+    fun `noise floor gates background hiss to zero`() {
+        assertEquals(0f, Rms.toVisual(0.004f), 0.0001f)
+        assertEquals(0f, Rms.toVisual(0f), 0.0001f)
+    }
+
+    @Test
+    fun `muted capture reports zero level`() {
+        val pcm = ByteArray(1280) { 0x40 }
+        assertEquals(0f, Rms.visualFromPcm16(pcm, muted = true), 0.0001f)
+        assertTrue(Rms.visualFromPcm16(pcm, muted = false) > 0f)
+    }
+
+    @Test
     fun `visual curve stays inside zero one`() {
         assertEquals(0f, Rms.toVisual(-1f), 0.0001f)
         assertEquals(1f, Rms.toVisual(4f), 0.0001f)

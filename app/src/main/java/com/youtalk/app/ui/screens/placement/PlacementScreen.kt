@@ -58,7 +58,7 @@ import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.CenteredHint
 import com.youtalk.app.ui.components.ConnectionDot
-import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SecondaryPill
 import com.youtalk.app.ui.components.SectionCard
@@ -94,6 +94,10 @@ class PlacementViewModel(
     var resultNote by mutableStateOf<String?>(null)
         private set
     var diagnostics by mutableStateOf<com.youtalk.app.network.LiveDiagnostics?>(null)
+        private set
+    var evalFailure by mutableStateOf<String?>(null)
+        private set
+    var evalStage by mutableStateOf("Finalizing audio")
         private set
 
     val micLevel = controller.micLevel
@@ -193,22 +197,30 @@ class PlacementViewModel(
                 primaryFocus = prefs.primaryFocus
             )
             val key = container.prefs.apiKey()
+            evalStage = "Sending evaluation request"
             val analysed = if (key.isNullOrBlank()) {
                 null
             } else {
-                container.debriefClient.placement(key, profile, audio, transcript)
+                kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching {
+                            container.debriefClient.placement(key, profile, audio, transcript)
+                        }.getOrNull()
+                    }
+                }
             }
-            audio?.delete()
+            runCatching { audio?.delete() }
             if (analysed != null) {
                 result = analysed
                 resultNote = null
+                evalFailure = null
             } else {
-                result = PlacementResult(
-                    speakingLevel = "B1",
-                    ideasDepth = "B2",
-                    primaryFocus = "Speak in longer sentences before pausing."
-                )
-                resultNote = "We couldn't analyse this check, so YouTalk starts you at a neutral level. You can redo it any time."
+                val client = container.debriefClient
+                evalFailure = buildString {
+                    append("Evaluation didn't finish · ")
+                    append(if (client.lastHttpCode != 0) "HTTP ${client.lastHttpCode}" else "no response within 30 s")
+                    if (client.lastError.isNotBlank()) append(" · ${client.lastError}")
+                }
             }
             generating = false
         }
@@ -233,6 +245,32 @@ class PlacementViewModel(
     fun resumeAfterInactivity() {
         controller.resumeAfterInactivity()
         error = null
+    }
+
+    fun retryEvaluation() {
+        evalFailure = null
+        generating = true
+        viewModelScope.launch {
+            val prefs = container.prefs.current()
+            val profile = Prompts.Profile(
+                speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
+                ideasDepth = prefs.ideasDepth.ifBlank { "B2" },
+                primaryFocus = prefs.primaryFocus
+            )
+            val key = container.prefs.apiKey() ?: return@launch
+            val analysed = kotlinx.coroutines.withTimeoutOrNull(30_000L) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching { container.debriefClient.placement(key, profile, null, "") }.getOrNull()
+                }
+            }
+            if (analysed != null) {
+                result = analysed
+                evalFailure = null
+            } else {
+                evalFailure = "Evaluation still failed · try again or skip to Home"
+            }
+            generating = false
+        }
     }
 
     fun retryConnection() {
@@ -319,15 +357,16 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
         Spacer(Modifier.weight(0.6f))
 
         AudioReactiveOrb(
-            state = when {
-                viewModel.result != null -> OrbState.IDLE
-                viewModel.running -> OrbState.LISTENING
-                viewModel.generating -> OrbState.THINKING
-                else -> OrbState.IDLE
+            mode = when {
+                viewModel.result != null -> OrbMode.IDLE
+                viewModel.running -> OrbMode.LISTENING
+                viewModel.generating -> OrbMode.THINKING
+                viewModel.diagnostics != null -> OrbMode.CONNECTING
+                else -> OrbMode.IDLE
             },
-            accent = colors.accent,
-            modifier = Modifier.size(240.dp),
-            level = { viewModel.micLevel.value }
+            accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
+            modifier = Modifier.size(244.dp),
+            micLevel = { viewModel.micLevel.value }
         )
 
         Spacer(Modifier.height(14.dp))
@@ -409,6 +448,31 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
                     onClick = { ensurePermissionThenStart() },
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            viewModel.evalFailure?.let { message ->
+                Spacer(Modifier.height(12.dp))
+                SectionCard {
+                    CardLabel(text = "Evaluation error")
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SecondaryPill(
+                            text = "Retry",
+                            onClick = { viewModel.retryEvaluation() },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SecondaryPill(
+                            text = "Skip to Home",
+                            onClick = { viewModel.skip(onEnterApp) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
             viewModel.diagnostics?.let { diagnostic ->
                 Spacer(Modifier.height(12.dp))

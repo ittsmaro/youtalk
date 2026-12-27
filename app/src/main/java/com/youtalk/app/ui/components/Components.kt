@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -258,5 +259,117 @@ fun StaggeredReveal(index: Int, content: @Composable () -> Unit) {
         )
     ) {
         content()
+    }
+}
+
+/** Circular 58dp dock button with icon + label, from youtalk_prototype_v2.html. */
+@Composable
+fun DockButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: @Composable () -> Unit,
+    active: Boolean = false,
+    danger: Boolean = false
+) {
+    val colors = LocalYouTalkColors.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "dockScale"
+    )
+    val dangerColor = MaterialTheme.colorScheme.error
+    val container = when {
+        danger -> dangerColor.copy(alpha = 0.14f)
+        active -> colors.accent.copy(alpha = 0.16f)
+        else -> colors.surfaceVariant
+    }
+    val border = when {
+        danger -> dangerColor.copy(alpha = 0.30f)
+        active -> colors.accent.copy(alpha = 0.34f)
+        else -> colors.hairline
+    }
+    val tint = when {
+        danger -> dangerColor
+        active -> colors.accent
+        else -> MaterialTheme.colorScheme.onBackground
+    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = modifier
+                .scale(scale)
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(container)
+                .border(BorderStroke(1.dp, border), CircleShape)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick),
+            contentAlignment = Alignment.Center
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides tint
+            ) { icon() }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.textSecondary
+        )
+    }
+}
+
+/** Cohesive segmented pill with a sliding indicator (Home modes, Settings theme). */
+@Composable
+fun SegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalYouTalkColors.current
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.surfaceVariant)
+            .padding(4.dp)
+    ) {
+        val segment = maxWidth / options.size
+        val offset by androidx.compose.animation.core.animateDpAsState(
+            targetValue = segment * selectedIndex,
+            animationSpec = tween(280, easing = YouTalkEasing),
+            label = "segIndicator"
+        )
+        Box(
+            modifier = Modifier
+                .offset(offset)
+                .width(segment)
+                .height(40.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(colors.accent.copy(alpha = 0.18f))
+        )
+        Row(modifier = Modifier.fillMaxWidth()) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) colors.accent else colors.textSecondary
+                    )
+                }
+            }
+        }
     }
 }

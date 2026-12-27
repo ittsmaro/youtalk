@@ -50,7 +50,7 @@ object GeminiConfig {
     const val RECORDING_MAX_BYTES = 10 * 1024 * 1024
     const val RECORDING_BITRATE = 28_000
     const val RECORDING_MIME = "audio/mp4a-latm"
-    const val RECORDING_FILE_MIME = "audio/m4a"
+    const val RECORDING_FILE_MIME = "audio/mp4"
 
     // Placement stage lengths in milliseconds (3–4 minutes total).
     const val PLACEMENT_STAGE_ONE_MS = 60_000L

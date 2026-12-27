@@ -13,15 +13,19 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * 24 kHz mono PCM16 streaming playback with a small queue so model audio never stutters,
- * plus an RMS level used by the orb.
+ * 24 kHz mono PCM16 streaming playback.
+ *
+ * v1.0.2: a lean buffer and a 4-chunk queue (≈ 80 ms of look-ahead) keep playback close to the
+ * microphone timeline, which is what the hardware echo canceller needs; the old oversized
+ * buffer let audio drift hundreds of ms behind the mic and came back as echo. Barge-in / mute /
+ * end now flush the track immediately.
  */
 class AudioPlaybackEngine {
 
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
-    private val queue = LinkedBlockingQueue<ByteArray>(256)
+    private val queue = LinkedBlockingQueue<ByteArray>(4)
     private val running = AtomicBoolean(false)
     private val smoother = RmsSmoother()
     private var track: AudioTrack? = null
@@ -35,7 +39,8 @@ class AudioPlaybackEngine {
             AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBuffer <= 0) return false
-        val bufferSize = maxOf(minBuffer * 2, 8_192)
+        // Lean buffer: 2x the minimum keeps underruns away without multi-second latency.
+        val bufferSize = minBuffer * 2
         val audioTrack = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -80,7 +85,7 @@ class AudioPlaybackEngine {
             }
             if (chunk.isEmpty()) continue
             runCatching { audioTrack.write(chunk, 0, chunk.size) }
-            _level.value = smoother.next(Rms.toVisual(Rms.fromPcm16(chunk)))
+            _level.value = smoother.next(Rms.visualFromPcm16(chunk))
         }
     }
 
@@ -90,11 +95,19 @@ class AudioPlaybackEngine {
         queue.offer(pcm)
     }
 
-    fun clearQueue() {
+    /** Barge-in / mute / end: drop queued audio and flush what is already in the track. */
+    fun interrupt() {
         queue.clear()
+        track?.let { audioTrack ->
+            runCatching { audioTrack.pause() }
+            runCatching { audioTrack.flush() }
+            runCatching { audioTrack.play() }
+        }
         smoother.reset()
         _level.value = 0f
     }
+
+    fun clearQueue() = interrupt()
 
     fun stop() {
         running.set(false)

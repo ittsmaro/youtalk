@@ -1,6 +1,11 @@
 package com.youtalk.app.ui.screens.debrief
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,19 +47,52 @@ import com.youtalk.app.core.prompts.Prompts
 import com.youtalk.app.data.local.DebriefEntity
 import com.youtalk.app.data.model.Correction
 import com.youtalk.app.data.model.VocabUpgrade
+import com.youtalk.app.network.Redactor
 import com.youtalk.app.session.PendingSession
 import com.youtalk.app.session.PendingSessionStore
 import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.CenteredHint
-import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SecondaryPill
 import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.components.StaggeredReveal
 import com.youtalk.app.ui.theme.LocalYouTalkColors
 import com.youtalk.app.ui.theme.TabularNumbers
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+enum class DebriefStage(val label: String) {
+    FINALIZING("Finalizing audio"),
+    REQUEST("Sending debrief request"),
+    PARSING("Parsing JSON"),
+    SAVING("Saving to database"),
+    DONE("Done")
+}
+
+data class DebriefFailure(
+    val stage: DebriefStage,
+    val httpCode: Int = 0,
+    val httpBody: String = "",
+    val exception: String = ""
+) {
+    fun headline(): String = when {
+        httpCode != 0 -> "${stage.label} · HTTP $httpCode"
+        exception.isNotBlank() -> "${stage.label} · $exception"
+        else -> "${stage.label} · no response from Gemini"
+    }
+
+    fun render(): String = buildString {
+        appendLine("YouTalk debrief diagnostic")
+        appendLine("Stage: ${stage.label}")
+        if (httpCode != 0) appendLine("HTTP: $httpCode")
+        if (httpBody.isNotBlank()) appendLine("Body: $httpBody")
+        if (exception.isNotBlank()) appendLine("Exception: $exception")
+    }
+}
 
 class DebriefViewModel(
     private val container: AppContainer,
@@ -60,7 +101,11 @@ class DebriefViewModel(
 
     var loading by mutableStateOf(true)
         private set
-    var failed by mutableStateOf(false)
+    var failure by mutableStateOf<DebriefFailure?>(null)
+        private set
+    var tooShort by mutableStateOf(false)
+        private set
+    var stage by mutableStateOf(DebriefStage.FINALIZING)
         private set
     var entity by mutableStateOf<DebriefEntity?>(null)
         private set
@@ -68,32 +113,37 @@ class DebriefViewModel(
         private set
     var vocab by mutableStateOf<List<VocabUpgrade>>(emptyList())
         private set
+
     private var session: PendingSession? = PendingSessionStore.take()
 
     init {
-        if (session != null) {
-            generate()
-        } else {
-            loadExisting()
-        }
+        if (session != null) generate() else loadExisting()
     }
 
     private fun loadExisting() {
         viewModelScope.launch {
-            val loaded = container.sessions.byId(debriefId)
+            val loaded = withContext(Dispatchers.IO) { container.sessions.byId(debriefId) }
             entity = loaded
             corrections = container.sessions.correctionsOf(loaded)
             vocab = container.sessions.vocabOf(loaded)
             loading = false
-            failed = loaded == null
+            if (loaded == null) {
+                failure = DebriefFailure(DebriefStage.DONE, exception = "Debrief not found")
+            }
         }
     }
 
     fun generate() {
         val current = session ?: return
+        if (com.youtalk.app.core.session.SessionRules.isTooShort(current.durationSeconds, current.transcript)) {
+            tooShort = true
+            loading = false
+            return
+        }
         viewModelScope.launch {
             loading = true
-            failed = false
+            failure = null
+            stage = DebriefStage.FINALIZING
             val prefs = container.prefs.current()
             val profile = Prompts.Profile(
                 speakingLevel = prefs.speakingLevel.ifBlank { "B1" },
@@ -101,57 +151,77 @@ class DebriefViewModel(
                 primaryFocus = prefs.primaryFocus
             )
             val key = container.prefs.apiKey()
-            var report = if (key.isNullOrBlank()) {
-                null
-            } else {
-                container.debriefClient.debrief(
-                    apiKey = key,
-                    profile = profile,
-                    mode = current.mode,
-                    topic = current.topic,
-                    durationSeconds = current.durationSeconds,
-                    audioFile = current.audioFile,
-                    transcript = current.transcript
-                )
+            if (key.isNullOrBlank()) {
+                loading = false
+                failure = DebriefFailure(DebriefStage.REQUEST, exception = "No API key saved")
+                return@launch
             }
-            if (report == null && !key.isNullOrBlank() && current.transcript.isNotBlank()) {
-                report = container.debriefClient.debrief(
-                    apiKey = key,
-                    profile = profile,
-                    mode = current.mode,
-                    topic = current.topic,
-                    durationSeconds = current.durationSeconds,
-                    audioFile = null,
-                    transcript = current.transcript
-                )
+            stage = DebriefStage.REQUEST
+            val outcome = withTimeoutOrNull(com.youtalk.app.core.session.SessionRules.EVAL_TIMEOUT_MS) {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        container.debriefClient.debrief(
+                            apiKey = key,
+                            profile = profile,
+                            mode = current.mode,
+                            topic = current.topic,
+                            durationSeconds = current.durationSeconds,
+                            audioFile = current.audioFile,
+                            transcript = current.transcript
+                        )
+                    }
+                }
             }
-            current.audioFile?.delete()
+            stage = DebriefStage.PARSING
+            val report = outcome?.getOrNull()
             if (report == null) {
-                failed = true
+                val client = container.debriefClient
+                val exception = when {
+                    outcome == null -> "Timed out after 30 s"
+                    outcome.exceptionOrNull() != null ->
+                        "${outcome.exceptionOrNull()?.javaClass?.simpleName}: ${outcome.exceptionOrNull()?.message}"
+                    else -> client.lastError
+                }
+                failure = DebriefFailure(
+                    stage = stage,
+                    httpCode = client.lastHttpCode,
+                    httpBody = Redactor.redact(client.lastHttpBody, key).orEmpty(),
+                    exception = exception.orEmpty()
+                )
+                runCatching { current.audioFile?.delete() }
                 loading = false
                 return@launch
             }
-            val id = container.sessions.saveDebrief(
-                mode = current.mode,
-                topic = current.topic,
-                durationSeconds = current.durationSeconds,
-                report = report
-            )
-            val saved = container.sessions.byId(id)
+            stage = DebriefStage.SAVING
+            val id = withContext(Dispatchers.IO) {
+                runCatching {
+                    container.sessions.saveDebrief(
+                        mode = current.mode,
+                        topic = current.topic,
+                        durationSeconds = current.durationSeconds,
+                        report = report
+                    )
+                }.getOrNull()
+            }
+            runCatching { current.audioFile?.delete() }
+            if (id == null) {
+                failure = DebriefFailure(stage, exception = "Could not save the debrief locally")
+                loading = false
+                return@launch
+            }
+            val saved = withContext(Dispatchers.IO) { container.sessions.byId(id) }
             entity = saved
             corrections = container.sessions.correctionsOf(saved)
             vocab = container.sessions.vocabOf(saved)
             session = null
+            stage = DebriefStage.DONE
             loading = false
         }
     }
 
     fun retry() {
-        if (session == null) {
-            loadExisting()
-        } else {
-            generate()
-        }
+        tooShort = false
+        if (session == null) loadExisting() else generate()
     }
 }
 
@@ -163,11 +233,9 @@ fun DebriefScreen(
     onBackHome: () -> Unit
 ) {
     val colors = LocalYouTalkColors.current
-    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
     val viewModel: DebriefViewModel = viewModel(
-        factory = viewModelFactory {
-            initializer { DebriefViewModel(container, debriefId) }
-        }
+        factory = viewModelFactory { initializer { DebriefViewModel(container, debriefId) } }
     )
 
     Column(
@@ -184,49 +252,100 @@ fun DebriefScreen(
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(16.dp))
 
         if (viewModel.loading) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(220.dp),
+                    .height(150.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     AudioReactiveOrb(
-                        state = OrbState.THINKING,
-                        accent = colors.accent,
-                        modifier = Modifier.size(140.dp)
+                        mode = OrbMode.THINKING,
+                        accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
+                        modifier = Modifier.size(112.dp)
                     )
-                    Spacer(Modifier.height(14.dp))
-                    CenteredHint("Writing your debrief…")
+                    Spacer(Modifier.height(10.dp))
+                    CenteredHint("Analyzing your speaking…")
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = viewModel.stage.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            SkeletonCard()
+            Spacer(Modifier.height(16.dp))
+            ShimmerCard()
             Spacer(Modifier.height(12.dp))
-            SkeletonCard()
+            ShimmerCard()
+            Spacer(Modifier.height(12.dp))
+            ShimmerCard()
             Spacer(Modifier.height(24.dp))
             return@Column
         }
 
-        if (viewModel.failed) {
+        if (viewModel.tooShort) {
             SectionCard {
-                CardLabel(text = "Debrief")
+                CardLabel(text = "Session")
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "We couldn't analyse this session. Nothing was scored and nothing was saved.",
+                    text = "Session was too short to debrief — speak for at least a few seconds and try again.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(14.dp))
-                PrimaryPill(
-                    text = "Retry Debrief",
-                    onClick = { viewModel.retry() },
-                    modifier = Modifier.fillMaxWidth()
+                PrimaryPill(text = "Back Home", onClick = onBackHome, modifier = Modifier.fillMaxWidth())
+            }
+            Spacer(Modifier.height(24.dp))
+            return@Column
+        }
+
+        val failure = viewModel.failure
+        if (failure != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f))
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "Debrief didn't finish",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = failure.headline(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (failure.httpBody.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = failure.httpBody,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SecondaryPill(
+                        text = "Copy Error",
+                        onClick = { clipboard.setText(AnnotatedString(failure.render())) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    SecondaryPill(
+                        text = "Retry Debrief",
+                        onClick = { viewModel.retry() },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 SecondaryPill(
                     text = "Back Home",
                     onClick = onBackHome,
@@ -252,11 +371,7 @@ fun DebriefScreen(
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     MetaText("Mode", modeLabel(entity?.mode))
-                    MetaText(
-                        "Duration",
-                        formatDuration(entity?.durationSeconds ?: 0),
-                        tabular = true
-                    )
+                    MetaText("Duration", formatDuration(entity?.durationSeconds ?: 0), tabular = true)
                 }
                 if (!entity?.topic.isNullOrBlank()) {
                     Spacer(Modifier.height(8.dp))
@@ -278,35 +393,19 @@ fun DebriefScreen(
                     Spacer(Modifier.height(12.dp))
                     viewModel.corrections.forEachIndexed { itemIndex, item ->
                         if (itemIndex > 0) Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "You said",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Text(
-                            text = item.youSaid,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text("You said", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        Text(item.youSaid, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(4.dp))
+                        Text("More natural", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                         Text(
-                            text = "More natural",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent
-                        )
-                        Text(
-                            text = item.moreNatural,
+                            item.moreNatural,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         if (item.why.isNotBlank()) {
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = item.why,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
+                            Text(item.why, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
                 }
@@ -322,18 +421,10 @@ fun DebriefScreen(
                     viewModel.vocab.forEachIndexed { itemIndex, item ->
                         if (itemIndex > 0) Spacer(Modifier.height(14.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(item.simpleWord, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
+                            Text("  →  ", style = MaterialTheme.typography.bodyMedium, color = colors.accent)
                             Text(
-                                text = item.simpleWord,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary
-                            )
-                            Text(
-                                text = "  →  ",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.accent
-                            )
-                            Text(
-                                text = item.upgrade,
+                                item.upgrade,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
@@ -341,11 +432,7 @@ fun DebriefScreen(
                         }
                         if (item.example.isNotBlank()) {
                             Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = item.example,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
+                            Text(item.example, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
                 }
@@ -366,58 +453,79 @@ fun DebriefScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        PrimaryPill(
-            text = "Practice Next",
-            onClick = onPracticeNext,
-            modifier = Modifier.fillMaxWidth()
-        )
+        PrimaryPill(text = "Practice Next", onClick = onPracticeNext, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        SecondaryPill(
-            text = "Back Home",
-            onClick = onBackHome,
-            modifier = Modifier.fillMaxWidth()
-        )
+        SecondaryPill(text = "Back Home", onClick = onBackHome, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(28.dp))
     }
+}
+
+/** Animated diagonal shimmer, ported from the prototype's .shimmer-bar. */
+@Composable
+private fun ShimmerCard() {
+    val colors = LocalYouTalkColors.current
+    val transition = rememberInfiniteTransition(label = "shimmer")
+    val shift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1_450), RepeatMode.Restart),
+        label = "shimmerShift"
+    )
+    val base = MaterialTheme.colorScheme.surface
+    val highlight = colors.hairline.copy(alpha = 0.55f)
+    SectionCard {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.42f)
+                    .height(10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(shimmerBrush(base, highlight, shift))
+            )
+            Spacer(Modifier.height(12.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(shimmerBrush(base, highlight, shift))
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.78f)
+                    .height(12.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(shimmerBrush(base, highlight, shift))
+            )
+        }
+    }
+}
+
+private fun shimmerBrush(base: Color, highlight: Color, shift: Float): Brush {
+    val start = -0.6f + shift * 1.6f
+    return Brush.linearGradient(
+        colorStops = arrayOf(
+            (start - 0.25f).coerceIn(0f, 1f) to base,
+            start.coerceIn(0f, 1f) to highlight,
+            (start + 0.25f).coerceIn(0f, 1f) to base
+        ),
+        start = androidx.compose.ui.geometry.Offset.Zero,
+        end = androidx.compose.ui.geometry.Offset(900f, 60f)
+    )
 }
 
 @Composable
 private fun MetaText(label: String, value: String, tabular: Boolean = false) {
     val colors = LocalYouTalkColors.current
     Column {
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
-            color = colors.textSecondary
-        )
+        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
         Text(
             text = value,
-            style = if (tabular) {
-                MaterialTheme.typography.titleSmall.merge(TabularNumbers)
-            } else {
-                MaterialTheme.typography.titleSmall
-            },
+            style = if (tabular) MaterialTheme.typography.titleSmall.merge(TabularNumbers)
+            else MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface
         )
-    }
-}
-
-@Composable
-private fun SkeletonCard() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(96.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .padding(2.dp)
-            .then(
-                Modifier.fillMaxSize()
-            )
-    ) {
-        SectionCard {
-            Spacer(Modifier.height(6.dp))
-            CenteredHint("…")
-        }
     }
 }
 

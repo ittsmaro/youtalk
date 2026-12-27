@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,7 +51,7 @@ import com.youtalk.app.session.SessionDraft
 import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.Chip
-import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.screens.settings.SettingsBottomSheet
@@ -128,11 +128,11 @@ fun HomeScreen(
         Spacer(Modifier.height(18.dp))
 
         AudioReactiveOrb(
-            state = OrbState.IDLE,
-            accent = colors.accent,
+            mode = OrbMode.IDLE,
+            accent = prefs.accent,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
-                .size(150.dp)
+                .size(152.dp)
         )
 
         Spacer(Modifier.height(20.dp))
@@ -144,24 +144,52 @@ fun HomeScreen(
 
         Spacer(Modifier.height(18.dp))
 
-        OutlinedTextField(
-            value = topic,
-            onValueChange = { topic = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("What do you want to talk about?") },
-            minLines = 2,
-            maxLines = 4
-        )
-        Spacer(Modifier.height(8.dp))
-        Row {
-            Chip(
-                text = "Pick for me",
-                selected = false,
-                onClick = {
-                    val options = Prompts.CURATED_TOPICS[mode.key].orEmpty()
-                    if (options.isNotEmpty()) topic = options.random()
+        SectionCard {
+            androidx.compose.foundation.text.BasicTextField(
+                value = topic,
+                onValueChange = { topic = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+                decorationBox = { innerTextField ->
+                    Box {
+                        if (topic.isBlank()) {
+                            Text(
+                                text = "What do you want to talk about?",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = colors.textSecondary
+                            )
+                        }
+                        innerTextField()
+                    }
                 }
             )
+            Spacer(Modifier.height(10.dp))
+            Divider()
+            Spacer(Modifier.height(9.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = mode.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+                Spacer(Modifier.weight(1f))
+                Chip(
+                    text = "Pick for me",
+                    selected = false,
+                    onClick = {
+                        val options = Prompts.CURATED_TOPICS[mode.key].orEmpty()
+                        if (options.isNotEmpty()) topic = options.random()
+                    }
+                )
+            }
         }
 
         if (warmUp != null) {

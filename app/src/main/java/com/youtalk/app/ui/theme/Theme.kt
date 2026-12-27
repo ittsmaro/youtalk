@@ -25,6 +25,8 @@ data class YouTalkExtraColors(
     val surfaceVariant: Color
 )
 
+val LocalSurfaceTheme = staticCompositionLocalOf { SurfaceTheme.DARK }
+
 val LocalYouTalkColors = staticCompositionLocalOf {
     YouTalkExtraColors(
         hairline = Color(0xFF2A2A2F),
@@ -83,6 +85,7 @@ fun YouTalkTheme(
     )
 
     CompositionLocalProvider(
+        LocalSurfaceTheme provides theme,
         LocalYouTalkColors provides YouTalkExtraColors(
             hairline = hairline,
             textSecondary = textSecondary,

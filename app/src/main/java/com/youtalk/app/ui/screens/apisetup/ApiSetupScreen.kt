@@ -58,7 +58,7 @@ import com.youtalk.app.core.config.GeminiConfig
 import com.youtalk.app.network.KeyValidationResult
 import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.CardLabel
-import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.components.SecondaryPill
@@ -147,8 +147,8 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AudioReactiveOrb(
-            state = OrbState.IDLE,
-            accent = colors.accent,
+            mode = if (viewModel.loading) OrbMode.THINKING else OrbMode.IDLE,
+            accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
             modifier = Modifier
                 .padding(top = 8.dp)
                 .size(120.dp)

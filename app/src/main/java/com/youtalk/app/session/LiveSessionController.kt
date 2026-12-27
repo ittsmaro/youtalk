@@ -80,7 +80,7 @@ class LiveSessionController(
                         _events.emit(event)
                     }
                     LiveEvent.Interrupted -> {
-                        playback?.clearQueue()
+                        playback?.interrupt()
                         _events.emit(event)
                     }
                     else -> _events.emit(event)
@@ -144,6 +144,7 @@ class LiveSessionController(
     fun setMuted(muted: Boolean) {
         micMuted = muted
         capture?.muted = muted
+        if (muted) playback?.interrupt()
         if (recordingEnabled) {
             if (muted) recorder?.pause() else recorder?.resume()
         }
@@ -168,20 +169,34 @@ class LiveSessionController(
         }.trim()
     }
 
-    /** Ends the session, finalises the recording and returns the temp M4A (or null). */
-    fun stop(): File? {
+    /**
+     * Ends the session, finalises the recording and returns the temp M4A (or null).
+     * Finalisation is bounded: a stuck MediaCodec/MediaMuxer on Android 10 can never hang the
+     * Debrief flow, it just yields null and the report is generated from transcripts.
+     */
+    suspend fun stop(): File? {
         teardownAudio()
         client.disconnect()
         focus.release()
-        return if (recordingEnabled) recorder?.finish() else null
+        val activeRecorder = recorder
+        recorder = null
+        if (!recordingEnabled || activeRecorder == null) return null
+        return kotlinx.coroutines.withTimeoutOrNull(
+            com.youtalk.app.core.session.SessionRules.RECORDER_TIMEOUT_MS
+        ) {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { activeRecorder.finish() }.getOrNull()
+            }
+        }
     }
 
     fun abort() {
         teardownAudio()
         client.disconnect()
         focus.release()
-        recorder?.abort()
+        val activeRecorder = recorder
         recorder = null
+        runCatching { activeRecorder?.abort() }
     }
 
     private fun teardownAudio() {

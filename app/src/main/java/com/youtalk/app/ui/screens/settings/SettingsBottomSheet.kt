@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +51,7 @@ import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.Chip
 import com.youtalk.app.ui.components.Divider
 import com.youtalk.app.ui.components.SecondaryPill
+import com.youtalk.app.ui.components.SegmentedControl
 import com.youtalk.app.ui.theme.LocalYouTalkColors
 import kotlinx.coroutines.launch
 
@@ -148,18 +152,17 @@ fun SettingsBottomSheet(
             // ---- Theme ----
             CardLabel(text = "Surface Theme")
             Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Chip(
-                    text = "Dark",
-                    selected = prefs.theme == SurfaceTheme.DARK,
-                    onClick = { scope.launch { container.prefs.setTheme(SurfaceTheme.DARK) } }
-                )
-                Chip(
-                    text = "Warm Paper",
-                    selected = prefs.theme == SurfaceTheme.WARM_PAPER,
-                    onClick = { scope.launch { container.prefs.setTheme(SurfaceTheme.WARM_PAPER) } }
-                )
-            }
+            SegmentedControl(
+                options = listOf("Dark", "Warm Paper"),
+                selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
+                onSelect = { index ->
+                    scope.launch {
+                        container.prefs.setTheme(
+                            if (index == 0) SurfaceTheme.DARK else SurfaceTheme.WARM_PAPER
+                        )
+                    }
+                }
+            )
 
             Spacer(Modifier.height(18.dp))
             CardLabel(text = "Accent Color")
@@ -181,38 +184,85 @@ fun SettingsBottomSheet(
             // ---- Voice ----
             CardLabel(text = "Voice")
             Spacer(Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GeminiConfig.PREBUILT_VOICES.chunked(3).forEach { rowVoices ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        rowVoices.forEach { (name, tone) ->
-                            Chip(
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                items(GeminiConfig.PREBUILT_VOICES.size) { index ->
+                    val (name, tone) = GeminiConfig.PREBUILT_VOICES[index]
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (prefs.voice == name) colors.accent.copy(alpha = 0.16f) else colors.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (prefs.voice == name) colors.accent.copy(alpha = 0.34f) else colors.hairline
+                        ),
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clickable {
+                                voiceDraft = name
+                                scope.launch { container.prefs.setVoice(name) }
+                            }
+                    ) {
+                        Box(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
                                 text = "$name · $tone",
-                                selected = prefs.voice == name,
-                                onClick = {
-                                    voiceDraft = name
-                                    scope.launch { container.prefs.setVoice(name) }
-                                }
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                color = if (prefs.voice == name) colors.accent else colors.textSecondary
                             )
                         }
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = voiceDraft,
-                onValueChange = { voiceDraft = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Voice name (any prebuilt voice)") }
-            )
-            Spacer(Modifier.height(8.dp))
-            SecondaryPill(
-                text = "Save voice",
-                onClick = {
-                    scope.launch { container.prefs.setVoice(voiceDraft.trim().ifBlank { GeminiConfig.DEFAULT_VOICE }) }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                androidx.compose.foundation.text.BasicTextField(
+                    value = voiceDraft,
+                    onValueChange = { voiceDraft = it },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+                    decorationBox = { inner ->
+                        Box {
+                            if (voiceDraft.isBlank()) {
+                                Text(
+                                    text = "Any prebuilt voice name",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+                SecondaryPill(
+                    text = "Save",
+                    onClick = {
+                        scope.launch {
+                            container.prefs.setVoice(voiceDraft.trim().ifBlank { GeminiConfig.DEFAULT_VOICE })
+                        }
+                    },
+                    modifier = Modifier.width(96.dp)
+                )
+            }
 
             Spacer(Modifier.height(18.dp))
             Row(

@@ -31,9 +31,9 @@ interface PostTransport {
 
 class OkHttpPostTransport(
     private val client: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(180, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
         .build()
 ) : PostTransport {
     override fun post(url: String, jsonBody: String): HttpResponse {
@@ -67,8 +67,12 @@ class GeminiDebriefClient(
             appendLine(transcript.ifBlank { "(no transcript available)" })
             appendLine("Assess the learner from the attached audio of their own speech.")
         }
-        val raw = call(apiKey, Prompts.PLACEMENT_SYSTEM, userText, audioFile) ?: return@withContext null
-        StructuredParser.parsePlacement(raw)
+        var raw = call(apiKey, Prompts.PLACEMENT_SYSTEM, userText, audioFile)
+        if (raw == null && audioFile != null) {
+            // Retry once without the audio part: some projects reject inline audio.
+            raw = call(apiKey, Prompts.PLACEMENT_SYSTEM, userText, null)
+        }
+        raw?.let { StructuredParser.parsePlacement(it) }
     }
 
     suspend fun debrief(
@@ -81,9 +85,26 @@ class GeminiDebriefClient(
         transcript: String
     ): DebriefReport? = withContext(Dispatchers.IO) {
         val userText = Prompts.debriefUser(mode, topic, durationSeconds, transcript)
-        val raw = call(apiKey, Prompts.debriefSystem(profile), userText, audioFile)
+        var raw = call(apiKey, Prompts.debriefSystem(profile), userText, audioFile)
+        if (raw == null && audioFile != null) {
+            // Audio part rejected or unreadable: retry once from the transcript alone.
+            raw = call(apiKey, Prompts.debriefSystem(profile), userText, null)
+        }
         raw?.let { StructuredParser.parseDebrief(it) }
     }
+
+    /** Last HTTP status/body seen, for the in-app diagnostic card. */
+    @Volatile
+    var lastHttpCode: Int = 0
+        private set
+
+    @Volatile
+    var lastHttpBody: String = ""
+        private set
+
+    @Volatile
+    var lastError: String = ""
+        private set
 
     private fun call(
         apiKey: String,
@@ -95,11 +116,21 @@ class GeminiDebriefClient(
         val url = "${GeminiConfig.REST_BASE}/models/${GeminiConfig.EVAL_MODEL_ID}:generateContent?key=$apiKey"
         return try {
             val response = transport.post(url, body)
-            if (response.code !in 200..299) return null
+            lastHttpCode = response.code
+            lastHttpBody = Redactor.redact(response.body.take(600), apiKey).orEmpty()
+            if (response.code !in 200..299) {
+                lastError = "HTTP ${response.code}"
+                return null
+            }
+            lastError = ""
             StructuredParser.textFromGenerateContent(response.body)
         } catch (io: IOException) {
+            lastHttpCode = 0
+            lastError = "${io.javaClass.simpleName}: ${io.message}"
             null
         } catch (t: Throwable) {
+            lastHttpCode = 0
+            lastError = "${t.javaClass.simpleName}: ${t.message}"
             null
         }
     }

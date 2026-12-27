@@ -28,6 +28,9 @@ class TempAacRecorder(private val cacheDir: File) {
     var bytesWritten: Long = 0L
         private set
 
+    var framesQueued: Int = 0
+        private set
+
     fun start(): Boolean = synchronized(lock) {
         if (codec != null) return true
         failed = false
@@ -86,6 +89,7 @@ class TempAacRecorder(private val cacheDir: File) {
                     mediaCodec.queueInputBuffer(inputIndex, 0, size, presentationUs, 0)
                     presentationUs += (size / 2) * 1_000_000L / GeminiConfig.INPUT_SAMPLE_RATE
                     bytesWritten += size
+                    framesQueued += 1
                 }
                 drain(mediaCodec, endOfStream = false)
             } catch (t: Throwable) {
@@ -96,12 +100,12 @@ class TempAacRecorder(private val cacheDir: File) {
 
     private fun drain(mediaCodec: MediaCodec, endOfStream: Boolean) {
         val mux = muxer ?: return
-        while (true) {
-            val index = mediaCodec.dequeueOutputBuffer(bufferInfo, 0L)
+        var guard = 0
+        while (guard < 64) {
+            guard += 1
+            val index = mediaCodec.dequeueOutputBuffer(bufferInfo, if (endOfStream) 10_000L else 0L)
             when {
-                index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
-                    if (endOfStream) return else return
-                }
+                index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     if (!muxerStarted) {
                         trackIndex = mux.addTrack(mediaCodec.outputFormat)
@@ -126,23 +130,36 @@ class TempAacRecorder(private val cacheDir: File) {
         }
     }
 
-    /** Finalises the file and returns it, or null when nothing usable was recorded. */
+    /**
+     * Finalises the file and returns it, or null when nothing usable was recorded.
+     * Never throws and never blocks on a stuck codec: an unusable recording simply yields null so
+     * the caller falls back to transcripts.
+     */
     fun finish(): File? {
-        val mediaCodec = codec ?: return null
-        synchronized(lock) {
-            try {
-                val index = mediaCodec.dequeueInputBuffer(50_000L)
-                if (index >= 0) {
-                    mediaCodec.queueInputBuffer(index, 0, 0, presentationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                }
-                drain(mediaCodec, endOfStream = true)
-            } catch (t: Throwable) {
-                failed = true
-            }
-        }
+        val mediaCodec = codec
         val file = outputFile
+        if (mediaCodec == null || framesQueued == 0) {
+            cleanup()
+            file?.delete()
+            return null
+        }
+        try {
+            synchronized(lock) {
+                runCatching {
+                    val index = mediaCodec.dequeueInputBuffer(20_000L)
+                    if (index >= 0) {
+                        mediaCodec.queueInputBuffer(
+                            index, 0, 0, presentationUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                    }
+                    drain(mediaCodec, endOfStream = true)
+                }.onFailure { failed = true }
+            }
+        } catch (t: Throwable) {
+            failed = true
+        }
         cleanup()
-        return if (!failed && file != null && file.exists() && file.length() > 1024L) file else {
+        return if (!failed && file != null && file.exists() && file.length() > 2_048L) file else {
             file?.delete()
             null
         }
@@ -155,6 +172,8 @@ class TempAacRecorder(private val cacheDir: File) {
     }
 
     private fun cleanup() {
+        // MediaCodec.stop() can block on Android 10 when EOS was never drained; it runs on a
+        // worker thread inside a 3 s timeout at the call site and never throws here.
         runCatching { codec?.stop() }
         runCatching { codec?.release() }
         codec = null

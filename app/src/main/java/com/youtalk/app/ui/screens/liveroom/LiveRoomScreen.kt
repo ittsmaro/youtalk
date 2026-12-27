@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
@@ -74,7 +75,8 @@ import com.youtalk.app.session.PendingSessionStore
 import com.youtalk.app.session.SessionDraft
 import com.youtalk.app.ui.components.AudioReactiveOrb
 import com.youtalk.app.ui.components.ConnectionDot
-import com.youtalk.app.ui.components.OrbState
+import com.youtalk.app.ui.components.DockButton
+import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SecondaryPill
 import com.youtalk.app.ui.components.roundProgress
@@ -112,6 +114,9 @@ class LiveRoomViewModel(
         private set
     var diagnostics by mutableStateOf<com.youtalk.app.network.LiveDiagnostics?>(null)
         private set
+    var modelSpeaking by mutableStateOf(false)
+        private set
+    private var speakingJob: kotlinx.coroutines.Job? = null
     val transcriptLines: SnapshotStateList<String> = mutableStateListOf()
     val micLevel = controller.micLevel
     val playbackLevel = controller.playbackLevel
@@ -125,9 +130,11 @@ class LiveRoomViewModel(
         viewModelScope.launch {
             controller.events.collectLatest { event ->
                 when (event) {
+                    is LiveEvent.Audio -> markSpeaking()
                     is LiveEvent.InputTranscript -> transcriptLines.add("You · ${event.text.trim()}")
                     is LiveEvent.OutputTranscript -> transcriptLines.add("YouTalk · ${event.text.trim()}")
                     is LiveEvent.Failed -> diagnostics = event.diagnostics
+                    LiveEvent.TurnComplete, LiveEvent.Interrupted -> modelSpeaking = false
                     is LiveEvent.InactivityPaused -> error = "Paused after a quiet spell. Tap Resume."
                     else -> Unit
                 }
@@ -191,6 +198,15 @@ class LiveRoomViewModel(
             if (drillTimer.roundChanged && state.round != com.youtalk.app.core.drill.DrillRound.DONE) {
                 controller.sendContext(Prompts.contextDrillRound(state.roundIndex, topic))
             }
+        }
+    }
+
+    private fun markSpeaking() {
+        modelSpeaking = true
+        speakingJob?.cancel()
+        speakingJob = viewModelScope.launch {
+            delay(700)
+            modelSpeaking = false
         }
     }
 
@@ -329,11 +345,15 @@ fun LiveRoomScreen(
         else -> "Free Talk"
     }
 
-    val orbState = when {
-        viewModel.muted -> OrbState.IDLE
-        viewModel.status == LiveStatus.LIVE -> OrbState.LISTENING
-        viewModel.status == LiveStatus.RECONNECTING -> OrbState.THINKING
-        else -> OrbState.IDLE
+    val accentColor = com.youtalk.app.core.theme.AccentColor.YELLOW
+    val orbMode = when {
+        viewModel.muted -> OrbMode.MUTED
+        viewModel.modelSpeaking -> OrbMode.SPEAKING
+        viewModel.status == LiveStatus.LIVE -> OrbMode.LISTENING
+        viewModel.status == LiveStatus.RECONNECTING ||
+            viewModel.status == LiveStatus.CONNECTING -> OrbMode.CONNECTING
+        viewModel.status == LiveStatus.ERROR -> OrbMode.MUTED
+        else -> OrbMode.IDLE
     }
 
     Column(
@@ -385,13 +405,11 @@ fun LiveRoomScreen(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 AudioReactiveOrb(
-                    state = orbState,
-                    accent = colors.accent,
-                    modifier = Modifier.size(250.dp),
-                    level = {
-                        if (viewModel.muted) 0f
-                        else maxOf(viewModel.micLevel.value, viewModel.playbackLevel.value)
-                    },
+                    mode = orbMode,
+                    accent = accentColor,
+                    modifier = Modifier.size(244.dp),
+                    micLevel = { viewModel.micLevel.value },
+                    playbackLevel = { viewModel.playbackLevel.value },
                     progress = if (viewModel.isDrill) {
                         roundProgress(
                             viewModel.drillState.remainingMs,
@@ -485,25 +503,43 @@ fun LiveRoomScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(bottom = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            SecondaryPill(
-                text = if (viewModel.muted) "Unmute" else "Mute",
+            DockButton(
+                label = if (viewModel.muted) "Unmute" else "Mute",
                 onClick = { viewModel.toggleMute() },
-                modifier = Modifier.weight(1f)
-            )
-            SecondaryPill(
-                text = "Hint",
+                active = viewModel.muted
+            ) {
+                Icon(
+                    imageVector = if (viewModel.muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            DockButton(
+                label = "Hint",
                 onClick = { viewModel.requestHint() },
-                modifier = Modifier.weight(1f)
-            )
-            PrimaryPill(
-                text = if (viewModel.ending) "Ending…" else "End",
+                active = viewModel.hintVisible
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Lightbulb,
+                    contentDescription = null,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
+            DockButton(
+                label = "End",
                 onClick = { viewModel.end(onFinished) },
-                modifier = Modifier.weight(1f),
-                enabled = !viewModel.ending
-            )
+                danger = true
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.CallEnd,
+                    contentDescription = "End session",
+                    modifier = Modifier.size(21.dp)
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
     }
