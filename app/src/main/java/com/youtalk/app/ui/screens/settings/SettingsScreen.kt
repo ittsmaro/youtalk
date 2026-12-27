@@ -141,35 +141,7 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
 
-        // ---- 1. accent colour ----
-        SectionLabel("ACCENT COLOR")
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            AccentColor.entries.forEach { accent ->
-                AccentSwatch(
-                    color = Color(Palette.accent(theme, accent).primary),
-                    selected = prefs.accent == accent,
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        scope.launch { container.prefs.setAccent(accent) }
-                    }
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = prefs.accent.label,
-                style = YouTalkType.cardLabel,
-                color = colors.textSecondary
-            )
-        }
-
-        Spacer(Modifier.height(22.dp))
-
-        // ---- 2. appearance ----
+        // ---- 1. appearance ----
         SectionLabel("APPEARANCE")
         Spacer(Modifier.height(10.dp))
         SegmentedControl(
@@ -182,6 +154,55 @@ fun SettingsScreen(
             },
             activeDark = Color(0xFF26262C)
         )
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- 2. accent colour ----
+        SectionLabel("ACCENT COLOR")
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AccentColor.entries.forEach { accent ->
+                val selected = prefs.accent == accent
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) colors.accentSoft else MaterialTheme.colorScheme.surface)
+                        .border(
+                            1.5.dp,
+                            if (selected) colors.accent else colors.hairline,
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            scope.launch { container.prefs.setAccent(accent) }
+                        }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(Color(Palette.accent(theme, accent).primary))
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = when (accent) {
+                            AccentColor.YELLOW -> "Yellow"
+                            AccentColor.TEAL -> "Teal"
+                            AccentColor.COBALT -> "Blue"
+                            AccentColor.CORAL -> "Coral"
+                        },
+                        style = YouTalkType.microTag,
+                        color = if (selected) colors.accentOnLight else colors.textSecondary
+                    )
+                }
+            }
+        }
 
         Spacer(Modifier.height(22.dp))
 
