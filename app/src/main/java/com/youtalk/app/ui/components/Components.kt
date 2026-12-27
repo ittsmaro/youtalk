@@ -75,11 +75,11 @@ fun PrimaryPill(
                 .matchParentSize()
                 .drawBehind {
                     if (!enabled) return@drawBehind
-                    val layers = 10
-                    val step = 2.2.dp.toPx()
+                    val layers = 8
+                    val step = 1.2.dp.toPx()
                     for (i in layers downTo 1) {
                         val grow = step * i
-                        val alpha = 0.062f * (1f - (i - 1) / layers.toFloat())
+                        val alpha = 0.036f * (1f - (i - 1) / layers.toFloat())
                         drawRoundRect(
                             color = colors.accent.copy(alpha = alpha),
                             topLeft = Offset(-grow * 0.55f, grow * 0.45f),
