@@ -108,6 +108,8 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
         composable(Routes.PLACEMENT) {
             PlacementScreen(
                 container = container,
+                fromSettings = navController.previousBackStackEntry?.destination?.route == Routes.SETTINGS,
+                onBack = { navController.popBackStack() },
                 onEnterApp = {
                     navController.navigate(Routes.HOME) {
                         popUpTo(Routes.PLACEMENT) { inclusive = true }

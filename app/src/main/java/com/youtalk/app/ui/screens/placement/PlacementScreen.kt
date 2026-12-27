@@ -293,7 +293,12 @@ class PlacementViewModel(
 }
 
 @Composable
-fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
+fun PlacementScreen(
+    container: AppContainer,
+    onEnterApp: () -> Unit,
+    fromSettings: Boolean = false,
+    onBack: () -> Unit = {}
+) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
     val viewModel: PlacementViewModel = viewModel(
@@ -301,6 +306,27 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
             initializer { PlacementViewModel(container, context.applicationContext) }
         }
     )
+
+    var confirmSkip by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler {
+        if (fromSettings) onBack() else confirmSkip = true
+    }
+    if (confirmSkip) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirmSkip = false },
+            title = { Text("Skip placement?") },
+            text = { Text("The check sets your level and ideas depth. You can retake it from Settings later.") },
+            confirmButton = {
+                PrimaryPill(text = "Continue check", onClick = { confirmSkip = false })
+            },
+            dismissButton = {
+                SecondaryPill(text = "Skip to Home", onClick = {
+                    confirmSkip = false
+                    onEnterApp()
+                })
+            }
+        )
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()

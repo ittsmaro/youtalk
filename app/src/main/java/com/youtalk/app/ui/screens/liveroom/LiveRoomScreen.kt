@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -74,6 +75,9 @@ import com.youtalk.app.session.LiveSessionController
 import com.youtalk.app.session.PendingSession
 import com.youtalk.app.session.PendingSessionStore
 import com.youtalk.app.session.SessionDraft
+import androidx.compose.foundation.shape.CircleShape
+import com.youtalk.app.ui.theme.YouTalkType
+import androidx.compose.foundation.clickable
 import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.ConnectionDot
 import com.youtalk.app.ui.components.DockButton
@@ -472,36 +476,69 @@ fun LiveRoomScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 10.dp),
+                .padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            // mode pill with a live status dot
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(
+                            when {
+                                viewModel.muted -> colors.textDim
+                                viewModel.status == LiveStatus.LIVE -> colors.success
+                                viewModel.status == LiveStatus.RECONNECTING -> colors.amber
+                                viewModel.status == LiveStatus.ERROR -> colors.danger
+                                else -> colors.textDim
+                            }
+                        )
+                )
+                Spacer(Modifier.width(7.dp))
                 Text(
                     text = modeLabel,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = YouTalkType.placementHeader,
                     color = MaterialTheme.colorScheme.onBackground
-                )
-                ConnectionDot(
-                    label = when {
-                        viewModel.muted -> "Muted"
-                        viewModel.status == LiveStatus.LIVE -> "Live"
-                        viewModel.status == LiveStatus.RECONNECTING -> "Reconnecting"
-                        viewModel.status == LiveStatus.PAUSED -> "Paused"
-                        viewModel.status == LiveStatus.ERROR -> "Offline"
-                        else -> "Connecting"
-                    },
-                    active = viewModel.status == LiveStatus.LIVE && !viewModel.muted
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { viewModel.toggleTranscript() }) {
-                Icon(
-                    imageVector = Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = "Transcript",
-                    modifier = Modifier.size(21.dp),
-                    tint = if (viewModel.transcriptVisible) colors.accent else colors.textSecondary
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(if (viewModel.transcriptVisible) colors.accentSoft else colors.pillInactive)
+                    .clickable { viewModel.toggleTranscript() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "CC",
+                    style = YouTalkType.microTag,
+                    color = if (viewModel.transcriptVisible) colors.accentOnLight else colors.textSecondary
                 )
             }
+        }
+
+        // active resolved topic, muted
+        if (viewModel.activeTopic.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = viewModel.activeTopic,
+                style = YouTalkType.body,
+                color = colors.textDim,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
+            )
         }
 
         if (viewModel.activeTopic.isNotBlank()) {
