@@ -119,6 +119,13 @@ class DebriefViewModel(
         private set
 
     private var session: PendingSession? = PendingSessionStore.take()
+    private var workJob: kotlinx.coroutines.Job? = null
+
+    /** Leaving the screen cancels the in-flight HTTP call and stops the elapsed ticker. */
+    fun cancelWork() {
+        workJob?.cancel()
+        loading = false
+    }
 
     init {
         if (session != null) generate() else loadExisting()
@@ -144,7 +151,7 @@ class DebriefViewModel(
             loading = false
             return
         }
-        viewModelScope.launch {
+        workJob = viewModelScope.launch {
             loading = true
             failure = null
             elapsedSeconds = 0
@@ -321,6 +328,10 @@ fun DebriefScreen(
 ) {
     val colors = LocalYouTalkColors.current
     val clipboard = LocalClipboardManager.current
+    androidx.activity.compose.BackHandler {
+        viewModel.cancelWork()
+        onBackHome()
+    }
     val viewModel: DebriefViewModel = viewModel(
         factory = viewModelFactory { initializer { DebriefViewModel(container, debriefId) } }
     )

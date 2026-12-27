@@ -100,6 +100,7 @@ class LiveRoomViewModel(
         private set
     var muted by mutableStateOf(false)
     var tooShort by mutableStateOf(false)
+    var confirmEnd by mutableStateOf(false)
     var transcriptVisible by mutableStateOf(false)
         private set
     var drillState by mutableStateOf(DrillState())
@@ -384,6 +385,27 @@ fun LiveRoomScreen(
         if (viewModel.roundFlash > 0) {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
         }
+    }
+
+    androidx.activity.compose.BackHandler(enabled = !viewModel.tooShort) {
+        if (viewModel.ending) Unit else viewModel.confirmEnd = true
+    }
+
+    if (viewModel.confirmEnd) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.confirmEnd = false },
+            title = { Text("End session?") },
+            text = { Text("You can debrief right after, or keep talking.", style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                PrimaryPill(text = "End & Debrief", onClick = {
+                    viewModel.confirmEnd = false
+                    viewModel.end(onFinished)
+                })
+            },
+            dismissButton = {
+                SecondaryPill(text = "Keep talking", onClick = { viewModel.confirmEnd = false })
+            }
+        )
     }
 
     if (viewModel.tooShort) {

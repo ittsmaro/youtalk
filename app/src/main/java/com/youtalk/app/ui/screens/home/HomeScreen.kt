@@ -78,6 +78,7 @@ fun HomeScreen(
     val latestDebrief by container.sessions.latestDebrief.collectAsStateWithLifecycle(initialValue = null)
     val warmUp = remember(latestDebrief) { container.sessions.warmUpLine(latestDebrief) }
     val mode = TALK_MODES[modeIndex]
+    com.youtalk.app.ui.components.DoubleBackToExit()
 
     Column(
         modifier = Modifier

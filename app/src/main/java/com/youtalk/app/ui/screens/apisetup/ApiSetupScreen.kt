@@ -133,6 +133,7 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
         factory = viewModelFactory { initializer { ApiSetupViewModel(container) } }
     )
     var reveal by remember { mutableStateOf(false) }
+    com.youtalk.app.ui.components.DoubleBackToExit()
 
     val checkScale by animateFloatAsState(
         targetValue = if (viewModel.success) 1f else 0f,
