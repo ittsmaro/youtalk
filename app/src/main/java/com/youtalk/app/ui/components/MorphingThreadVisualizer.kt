@@ -115,7 +115,7 @@ fun MorphingThreadVisualizer(
                 val level = (breathe + smoothed * 0.70f).coerceIn(0.15f, 1f)
                 drawBars(
                     weights = weights,
-                    barWidth = dp(8f) * scale,
+                    barWidth = dp(9f) * scale,
                     gap = dp(9f) * scale,
                     minHeight = dp(22f) * scale,
                     maxHeight = dp(76f) * scale,
@@ -160,7 +160,7 @@ fun MorphingThreadVisualizer(
                 val level = (0.22f + smoothed * 0.85f).coerceIn(0.12f, 1f)
                 drawBars(
                     weights = weights,
-                    barWidth = dp(8f) * scale,
+                    barWidth = dp(9f) * scale,
                     gap = dp(8.5f) * scale,
                     minHeight = dp(14f) * scale,
                     maxHeight = dp(74f) * scale,

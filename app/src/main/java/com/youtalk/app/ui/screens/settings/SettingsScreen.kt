@@ -434,12 +434,12 @@ fun SettingsScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             scope.launch { container.prefs.setVoice(name) }
                         }
-                        .padding(horizontal = 14.dp),
+                        .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "$name · $tone",
-                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
+                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
