@@ -49,11 +49,10 @@ import com.youtalk.app.AppContainer
 import com.youtalk.app.core.prompts.Prompts
 import com.youtalk.app.data.prefs.AppPrefs
 import com.youtalk.app.session.SessionDraft
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.Chip
 import com.youtalk.app.ui.components.Divider
-import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.screens.settings.SettingsBottomSheet
@@ -129,14 +128,6 @@ fun HomeScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-
-        AudioReactiveOrb(
-            mode = OrbMode.IDLE,
-            accent = prefs.accent,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .size(152.dp)
-        )
 
         Spacer(Modifier.height(20.dp))
 

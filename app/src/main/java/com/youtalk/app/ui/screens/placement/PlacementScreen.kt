@@ -54,7 +54,7 @@ import com.youtalk.app.network.LiveEvent
 import com.youtalk.app.network.LiveSessionConfig
 import com.youtalk.app.network.LiveStatus
 import com.youtalk.app.session.LiveSessionController
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.CenteredHint
 import com.youtalk.app.ui.components.ConnectionDot
@@ -359,7 +359,7 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
 
         Spacer(Modifier.weight(0.6f))
 
-        AudioReactiveOrb(
+        MorphingThreadVisualizer(
             mode = when {
                 viewModel.result != null -> OrbMode.IDLE
                 viewModel.running -> OrbMode.LISTENING

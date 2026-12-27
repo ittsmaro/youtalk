@@ -50,7 +50,7 @@ import com.youtalk.app.data.model.VocabUpgrade
 import com.youtalk.app.network.Redactor
 import com.youtalk.app.session.PendingSession
 import com.youtalk.app.session.PendingSessionStore
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.CardLabel
 import com.youtalk.app.ui.components.CenteredHint
 import com.youtalk.app.ui.components.OrbMode
@@ -346,7 +346,7 @@ fun DebriefScreen(
                     .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                AudioReactiveOrb(
+                MorphingThreadVisualizer(
                     mode = OrbMode.THINKING,
                     accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
                     modifier = Modifier.size(112.dp)

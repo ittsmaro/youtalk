@@ -23,7 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.youtalk.app.AppContainer
 import com.youtalk.app.data.prefs.AppPrefs
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.screens.apisetup.ApiSetupScreen
 import com.youtalk.app.ui.screens.debrief.DebriefScreen
@@ -52,7 +52,7 @@ fun BootSplash() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AudioReactiveOrb(
+        MorphingThreadVisualizer(
             mode = OrbMode.IDLE,
             accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
             modifier = Modifier.size(160.dp)

@@ -74,7 +74,7 @@ import com.youtalk.app.session.LiveSessionController
 import com.youtalk.app.session.PendingSession
 import com.youtalk.app.session.PendingSessionStore
 import com.youtalk.app.session.SessionDraft
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.ConnectionDot
 import com.youtalk.app.ui.components.DockButton
 import com.youtalk.app.ui.components.OrbMode
@@ -508,7 +508,7 @@ fun LiveRoomScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                AudioReactiveOrb(
+                MorphingThreadVisualizer(
                     mode = orbMode,
                     accent = accentColor,
                     modifier = Modifier.size(244.dp),

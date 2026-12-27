@@ -26,6 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.VpnKey
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,9 +60,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.youtalk.app.AppContainer
 import com.youtalk.app.core.config.GeminiConfig
 import com.youtalk.app.network.KeyValidationResult
-import com.youtalk.app.ui.components.AudioReactiveOrb
+import com.youtalk.app.ui.components.MorphingThreadVisualizer
 import com.youtalk.app.ui.components.CardLabel
-import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.components.SecondaryPill
@@ -146,13 +149,22 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
             .padding(horizontal = 24.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AudioReactiveOrb(
-            mode = if (viewModel.loading) OrbMode.THINKING else OrbMode.IDLE,
-            accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
+        Box(
             modifier = Modifier
-                .padding(top = 8.dp)
-                .size(120.dp)
-        )
+                .padding(top = 4.dp)
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(colors.accentSoft)
+                .border(1.dp, colors.accentBorder, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.VpnKey,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(24.dp)
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = "Connect Gemini API",
