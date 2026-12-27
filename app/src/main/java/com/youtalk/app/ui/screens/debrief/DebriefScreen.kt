@@ -181,7 +181,7 @@ class DebriefViewModel(
                     Correction(
                         youSaid = "We discussed about the plan.",
                         moreNatural = "We talked through the plan.",
-                        why = ""Discuss" never takes "about"."
+                        why = "Discuss never takes about."
                     )
                 )
                 vocab = listOf(
