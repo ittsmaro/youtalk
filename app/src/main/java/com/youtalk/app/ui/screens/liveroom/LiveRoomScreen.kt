@@ -460,7 +460,16 @@ fun LiveRoomScreen(
     }
 
     val accentColor = com.youtalk.app.core.theme.AccentColor.YELLOW
-    val orbMode = when {
+    val orbMode = if (preview) {
+        when {
+            com.youtalk.app.DemoRoute.caption?.startsWith("Muted") == true -> OrbMode.MUTED
+            com.youtalk.app.DemoRoute.caption?.startsWith("Speaking") == true -> OrbMode.SPEAKING
+            com.youtalk.app.DemoRoute.caption?.startsWith("Thinking") == true -> OrbMode.THINKING
+            com.youtalk.app.DemoRoute.caption?.startsWith("Starting") == true -> OrbMode.STARTING
+            com.youtalk.app.DemoRoute.caption?.startsWith("Reconnecting") == true -> OrbMode.RECONNECTING
+            else -> OrbMode.LISTENING
+        }
+    } else when {
         viewModel.muted -> OrbMode.MUTED
         viewModel.modelSpeaking -> OrbMode.SPEAKING
         viewModel.status == LiveStatus.LIVE -> OrbMode.LISTENING

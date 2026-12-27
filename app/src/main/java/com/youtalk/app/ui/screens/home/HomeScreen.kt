@@ -86,7 +86,6 @@ fun HomeScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
             .padding(top = 8.dp, bottom = 26.dp)
     ) {
@@ -285,6 +284,7 @@ fun HomeScreen(
             }
         }
 
+        Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(26.dp))
 
         PrimaryPill(
