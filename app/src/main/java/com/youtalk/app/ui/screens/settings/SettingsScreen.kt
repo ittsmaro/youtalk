@@ -152,8 +152,10 @@ fun SettingsScreen(
                     )
                     Text(
                         text = "Dark charcoal or warm paper",
-                        style = YouTalkType.body,
-                        color = colors.textSecondary
+                        style = YouTalkType.body.copy(fontSize = 11.5.sp),
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -167,7 +169,7 @@ fun SettingsScreen(
                     },
                     activeDark = Color(0xFF26262C),
                     matchParent = false,
-                    modifier = Modifier.width(196.dp)
+                    modifier = Modifier.width(184.dp)
                 )
             }
 
@@ -438,7 +440,7 @@ fun SettingsScreen(
                 ) {
                     Text(
                         text = "$name · $tone",
-                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold),
+                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,

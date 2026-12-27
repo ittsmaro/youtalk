@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.VpnKey
@@ -52,6 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -147,133 +151,201 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 22.dp)
     ) {
-        Box(
+        // ---- header: wordmark + Local-first chip ----
+        Row(
             modifier = Modifier
-                .padding(top = 4.dp)
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(colors.accentSoft)
-                .border(1.dp, colors.accentBorder, CircleShape),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                imageVector = Icons.Outlined.VpnKey,
-                contentDescription = null,
-                tint = colors.accent,
-                modifier = Modifier.size(24.dp)
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Connect your Gemini key",
-            style = com.youtalk.app.ui.theme.YouTalkType.apiHeadline,
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Enter your free Google AI Studio key to start speaking.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(Modifier.height(20.dp))
-        SecondaryPill(
-            text = "Get free API key",
-            onClick = {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GeminiConfig.AI_STUDIO_URL)))
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Spacer(Modifier.height(18.dp))
-        SectionCard {
-            CardLabel(text = "How?")
-            Spacer(Modifier.height(10.dp))
-            StepRow(number = "1", text = "Sign in with Google and tap Create API key.")
-            StepRow(number = "2", text = "Copy the key and come back here.")
-            StepRow(number = "3", text = "Tap Paste, then Continue.")
-        }
-
-        Spacer(Modifier.height(18.dp))
-        OutlinedTextField(
-            value = viewModel.keyInput,
-            onValueChange = viewModel::onKeyChange,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("Gemini API key") },
-            placeholder = { Text("AIza…") },
-            visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            trailingIcon = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { reveal = !reveal }) {
-                        Icon(
-                            imageVector = if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                            contentDescription = if (reveal) "Hide key" else "Show key",
-                            tint = colors.textSecondary
-                        )
-                    }
-                    TextButton(onClick = {
-                        val pasted = clipboard.getText()?.text
-                        if (!pasted.isNullOrBlank()) viewModel.onKeyChange(pasted.trim())
-                    }) {
-                        Text("Paste", color = colors.accent, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            }
-        )
-
-        AnimatedVisibility(visible = viewModel.error != null) {
             Text(
-                text = viewModel.error.orEmpty(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error
+                text = "YouTalk",
+                style = com.youtalk.app.ui.theme.YouTalkType.wordmark,
+                color = MaterialTheme.colorScheme.onBackground
             )
-        }
-
-        AnimatedVisibility(visible = viewModel.success) {
+            Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
-                    .padding(top = 10.dp)
-                    .scale(checkScale),
-                contentAlignment = Alignment.Center
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent)
+            )
+            Spacer(Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Key saved",
-                    tint = colors.accent,
-                    modifier = Modifier.size(28.dp)
+                Text(
+                    text = "Local-first",
+                    style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
+                    color = colors.textSecondary
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+        ) {
+            Spacer(Modifier.height(22.dp))
+            // ---- key icon ring, left aligned ----
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSoft)
+                    .border(1.dp, colors.accentBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.VpnKey,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Connect your Gemini key",
+                style = com.youtalk.app.ui.theme.YouTalkType.apiHeadline,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Paste your free Google AI Studio key. It stays encrypted on this device.",
+                style = com.youtalk.app.ui.theme.YouTalkType.body,
+                color = colors.textSecondary
+            )
+
+            Spacer(Modifier.height(18.dp))
+            // ---- key field with Paste ----
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = viewModel.keyInput,
+                    onValueChange = viewModel::onKeyChange,
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 12.dp),
+                    textStyle = com.youtalk.app.ui.theme.YouTalkType.topicInput.copy(
+                        color = MaterialTheme.colorScheme.onSurface
+                    ),
+                    visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.accent),
+                    decorationBox = { inner ->
+                        Box {
+                            if (viewModel.keyInput.isBlank()) {
+                                Text(
+                                    text = "AIza…",
+                                    style = com.youtalk.app.ui.theme.YouTalkType.topicInput,
+                                    color = colors.textDim
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+                IconButton(onClick = { reveal = !reveal }) {
+                    Icon(
+                        imageVector = if (reveal) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                        contentDescription = if (reveal) "Hide key" else "Show key",
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Text(
+                    text = "Paste",
+                    style = com.youtalk.app.ui.theme.YouTalkType.secondaryButton,
+                    color = colors.accentOnLight,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            val pasted = clipboard.getText()?.text
+                            if (!pasted.isNullOrBlank()) viewModel.onKeyChange(pasted.trim())
+                        }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+
+            AnimatedVisibility(visible = viewModel.error != null) {
+                Text(
+                    text = viewModel.error.orEmpty(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp),
+                    style = com.youtalk.app.ui.theme.YouTalkType.body,
+                    color = colors.danger
+                )
+            }
+
+            AnimatedVisibility(visible = viewModel.success) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 10.dp)
+                        .scale(checkScale),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = "Key saved",
+                        tint = colors.accent,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+            SectionCard {
+                CardLabel(text = "How?")
+                Spacer(Modifier.height(10.dp))
+                StepRow(number = "1", text = "Sign in with Google and tap Create API key.")
+                StepRow(number = "2", text = "Copy the key and come back here.")
+                StepRow(number = "3", text = "Tap Paste, then Continue.")
+            }
+
+            Spacer(Modifier.height(14.dp))
+            SecondaryPill(
+                text = "Get free API key ↗",
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GeminiConfig.AI_STUDIO_URL)))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+
+        // ---- primary CTA pinned to the bottom + privacy note ----
         PrimaryPill(
-            text = "Continue",
+            text = "Save & Continue  →",
             onClick = { viewModel.submit(onDone) },
             modifier = Modifier.fillMaxWidth(),
             enabled = viewModel.keyInput.isNotBlank(),
             showProgress = viewModel.loading
         )
-
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(10.dp))
         Text(
-            text = "Stored encrypted on this device only. Free-tier Gemini sessions may be used by Google to improve products — avoid sharing sensitive personal info.",
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.textSecondary,
-            textAlign = TextAlign.Center
+            text = "Stored encrypted on this device only. Free-tier Gemini sessions may be used by Google to improve products.",
+            style = com.youtalk.app.ui.theme.YouTalkType.body.copy(fontSize = 11.sp),
+            color = colors.textDim,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(14.dp))
     }
 }
 

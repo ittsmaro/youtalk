@@ -449,7 +449,7 @@ fun LiveRoomScreen(
         viewModel.muted -> "Muted · Data paused"
         viewModel.awaitingGreeting -> "Starting conversation…"
         viewModel.modelSpeaking -> "Speaking"
-        viewModel.status == LiveStatus.LIVE -> "Listening"
+        viewModel.status == LiveStatus.LIVE -> "Listening…"
         else -> "Connecting…"
     }
 
@@ -507,7 +507,7 @@ fun LiveRoomScreen(
                         .background(
                             when {
                                 viewModel.muted -> colors.textDim
-                                viewModel.status == LiveStatus.LIVE -> colors.success
+                                viewModel.status == LiveStatus.LIVE -> colors.accent
                                 viewModel.status == LiveStatus.RECONNECTING -> colors.amber
                                 viewModel.status == LiveStatus.ERROR -> colors.danger
                                 else -> colors.textDim
@@ -547,12 +547,12 @@ fun LiveRoomScreen(
             Text(
                 text = shownTopic,
                 style = YouTalkType.body,
-                color = colors.textDim,
+                color = colors.textSecondary,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(colors.pillInactive)
+                    .background(colors.surfaceVariant)
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }
