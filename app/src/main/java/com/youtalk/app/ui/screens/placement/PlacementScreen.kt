@@ -402,7 +402,7 @@ fun PlacementScreen(
             }
         }
 
-        Spacer(Modifier.weight(0.30f))
+        Spacer(Modifier.weight(0.55f))
 
         MorphingThreadVisualizer(
             mode = when {
@@ -427,24 +427,46 @@ fun PlacementScreen(
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Text(
-                text = if (viewModel.result == null) stageLabel else "Your starting point",
+                text = if (viewModel.result == null) {
+                    "Stage ${viewModel.stage} of 3 · $stageLabel"
+                } else "Your starting point",
                 style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
-                color = colors.textSecondary
+                color = if (viewModel.result == null) colors.accentOnLight else colors.textSecondary
             )
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = when {
+                viewModel.result != null -> ""
+                viewModel.running -> "Listening"
+                viewModel.generating -> "Thinking"
+                else -> "Ready when you are"
+            },
+            style = com.youtalk.app.ui.theme.YouTalkType.body,
+            color = colors.textSecondary
+        )
+        Spacer(Modifier.height(8.dp))
         Text(
             text = when {
                 viewModel.result != null -> "Your baseline is set"
-                viewModel.stage == 1 -> "Tell me how your morning went, in a few sentences."
-                viewModel.stage == 2 -> "What is something you changed your mind about?"
-                else -> "Should everyone work from home? Take a side."
+                viewModel.stage == 1 -> "“Walk me through what a relaxing evening looks like for you.”"
+                viewModel.stage == 2 -> "“Tell me about a small decision that turned out better than you expected.”"
+                else -> "“Some say social media brings us closer; others say lonelier. Where do you stand?”"
             },
             style = if (viewModel.result != null) com.youtalk.app.ui.theme.YouTalkType.screenTitle
             else com.youtalk.app.ui.theme.YouTalkType.placementCue,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
+        if (viewModel.result == null) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Speak naturally for about a minute. No grammar tricks — just a real chat.",
+                style = com.youtalk.app.ui.theme.YouTalkType.body,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(Modifier.height(6.dp))
         if (viewModel.running) {
             ConnectionDot(
@@ -458,7 +480,7 @@ fun PlacementScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.22f))
+        Spacer(Modifier.weight(1f))
 
         AnimatedVisibility(
             visible = viewModel.result != null,

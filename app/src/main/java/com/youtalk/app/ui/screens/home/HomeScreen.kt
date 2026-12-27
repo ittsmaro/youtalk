@@ -56,9 +56,9 @@ import com.youtalk.app.ui.theme.YouTalkType
 data class TalkMode(val key: String, val label: String, val blurb: String, val tag: String)
 
 val TALK_MODES = listOf(
-    TalkMode("FREE_TALK", "Free Talk", "A relaxed chat that keeps you speaking at least 70% of the time.", "Open topic"),
-    TalkMode("DRILL", "4/3/2 Drill", "Four minutes, then three, then two — same topic, smoother each round.", "Timed"),
-    TalkMode("DEEP_TOPIC", "Deep Topic", "Reasons, trade-offs and one gentle counter-argument.", "Ideas")
+    TalkMode("FREE_TALK", "Free Talk", "Relaxed chat to warm up & break hesitation.", "Low latency"),
+    TalkMode("DRILL", "4/3/2 Drill", "Retell the same story: 4m → 3m → 2m.", "Fluency timer"),
+    TalkMode("DEEP_TOPIC", "Deep Topic", "Nuanced debate with thoughtful pushback.", "Deep thinking")
 )
 
 /**
