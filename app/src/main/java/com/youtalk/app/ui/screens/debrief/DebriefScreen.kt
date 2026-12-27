@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -572,18 +573,6 @@ fun DebriefScreen(
         var index = 0
 
         // The prototype goes straight to Key Moments: mode and duration live in the header chip.
-        StaggeredReveal(index++) {
-            if (!entity?.snapshot.isNullOrBlank()) {
-                Text(
-                    text = entity?.snapshot.orEmpty(),
-                    style = YouTalkType.body,
-                    color = colors.textSecondary
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
         if (viewModel.corrections.isNotEmpty()) {
             // Key Moments: one card per moment, with the learner's words quoted on top.
             StaggeredReveal(index++) {
@@ -611,7 +600,8 @@ fun DebriefScreen(
                                 Text(
                                     text = "“${item.youSaid}”",
                                     style = YouTalkType.body,
-                                    color = colors.textDim
+                                    color = colors.textDim,
+                                    textDecoration = TextDecoration.LineThrough
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Text(

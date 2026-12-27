@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +78,6 @@ import kotlinx.coroutines.launch
  * Settings is a full screen, not a sheet. Order, spacing and type follow
  * youtalk_prototype_v2_thread.html exactly.
  */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     container: AppContainer,
@@ -111,7 +111,7 @@ fun SettingsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp)
+            .padding(horizontal = 16.dp)
             .padding(top = 8.dp, bottom = 40.dp)
     ) {
         // ---- top bar ----
@@ -157,7 +157,7 @@ fun SettingsScreen(
                         maxLines = 1
                     )
                 }
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 SegmentedControl(
                     options = listOf("Dark", "Warm Paper"),
                     selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
@@ -168,7 +168,7 @@ fun SettingsScreen(
                     },
                     activeDark = Color(0xFF26262C),
                     matchParent = false,
-                    modifier = Modifier.width(184.dp)
+                    modifier = Modifier.width(150.dp)
                 )
             }
 
@@ -412,12 +412,13 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(12.dp))
-        androidx.compose.foundation.layout.FlowRow(
+        LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(end = 16.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            GeminiConfig.PREBUILT_VOICES.forEach { (name, tone) ->
+            items(GeminiConfig.PREBUILT_VOICES.size) { index ->
+                val (name, tone) = GeminiConfig.PREBUILT_VOICES[index]
                 val selected = prefs.voice == name
                 Box(
                     modifier = Modifier
@@ -433,12 +434,12 @@ fun SettingsScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             scope.launch { container.prefs.setVoice(name) }
                         }
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "$name · $tone",
-                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
+                        style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp),
                         maxLines = 1,
                         softWrap = false,
                         color = if (selected) colors.accentOnLight else colors.textSecondary
@@ -652,7 +653,7 @@ private fun SettingsCard(
             .clip(RoundedCornerShape(18.dp))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, colors.hairline, RoundedCornerShape(18.dp))
-            .padding(16.dp),
+            .padding(14.dp),
         content = content
     )
 }

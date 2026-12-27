@@ -35,9 +35,10 @@ shot() { # name, extras...
   adb exec-out screencap -p > "shots/$name.png"
 }
 
-shot 01_api_setup --es yt_screen api
+shot 01_api_setup --es yt_screen api --es yt_theme DARK --es yt_accent YELLOW
+shot 01b_api_setup_paper --es yt_screen api --es yt_theme WARM_PAPER --es yt_accent YELLOW
 shot 02_placement --es yt_screen placement
-shot 02b_placement_paper --es yt_screen placement --es yt_theme WARM_PAPER --es yt_accent TEAL
+shot 02b_placement_paper --es yt_screen placement --es yt_theme WARM_PAPER --es yt_accent YELLOW
 
 for accent in YELLOW TEAL COBALT CORAL; do
   shot "03_home_dark_${accent}" --es yt_screen home --es yt_theme DARK --es yt_accent $accent
@@ -45,7 +46,7 @@ for accent in YELLOW TEAL COBALT CORAL; do
 done
 
 shot 05_settings_dark --es yt_screen settings --es yt_theme DARK --es yt_accent YELLOW
-shot 06_settings_paper --es yt_screen settings --es yt_theme WARM_PAPER --es yt_accent TEAL
+shot 06_settings_paper --es yt_screen settings --es yt_theme WARM_PAPER --es yt_accent YELLOW
 
 # settings scrolled to the bottom
 adb shell am force-stop $PKG; sleep 1
@@ -59,11 +60,11 @@ shot 06c_debrief_loading --es yt_screen debrief --es yt_debrief loading --es yt_
 shot 06d_debrief_loaded --es yt_screen debrief --es yt_debrief loaded --es yt_theme DARK --es yt_accent YELLOW
 shot 06e_debrief_error --es yt_screen debrief --es yt_debrief error --es yt_theme DARK --es yt_accent YELLOW
 shot 06f_debrief_short --es yt_screen debrief --es yt_debrief short --es yt_theme DARK --es yt_accent YELLOW
-shot 06g_debrief_loaded_paper --es yt_screen debrief --es yt_debrief loaded --es yt_theme WARM_PAPER --es yt_accent TEAL
+shot 06g_debrief_loaded_paper --es yt_screen debrief --es yt_debrief loaded --es yt_theme WARM_PAPER --es yt_accent YELLOW
 
 shot 07_live_listening --es yt_screen live --es yt_caption "Listening…" --es yt_theme DARK --es yt_accent YELLOW
 shot 08_live_speaking --es yt_screen live --es yt_caption "Speaking" --es yt_theme DARK --es yt_accent TEAL
-shot 08b_live_listening_paper --es yt_screen live --es yt_caption "Listening…" --es yt_theme WARM_PAPER --es yt_accent COBALT
+shot 08b_live_listening_paper --es yt_screen live --es yt_caption "Listening…" --es yt_theme WARM_PAPER --es yt_accent YELLOW
 shot 09_live_thinking --es yt_screen live --es yt_caption "Thinking…" --es yt_theme WARM_PAPER --es yt_accent COBALT
 shot 10_live_muted --es yt_screen live --es yt_caption "Muted · Data paused" --es yt_theme DARK --es yt_accent CORAL
 shot 11_live_starting --es yt_screen live --es yt_caption "Starting conversation…" --es yt_theme DARK --es yt_accent YELLOW

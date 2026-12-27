@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -555,7 +556,8 @@ fun LiveRoomScreen(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(colors.surfaceVariant)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .border(1.dp, colors.hairline, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 5.dp)
             )
         }
@@ -584,7 +586,10 @@ fun LiveRoomScreen(
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.offset(y = 40.dp)
+            ) {
                 MorphingThreadVisualizer(
                     mode = orbMode,
                     accent = accentColor,
