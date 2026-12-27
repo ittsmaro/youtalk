@@ -168,7 +168,8 @@ fun SettingsScreen(
                     },
                     activeDark = Color(0xFF26262C),
                     matchParent = false,
-                    modifier = Modifier.width(150.dp)
+                    labelSize = 12.5.sp,
+                    modifier = Modifier.width(156.dp)
                 )
             }
 

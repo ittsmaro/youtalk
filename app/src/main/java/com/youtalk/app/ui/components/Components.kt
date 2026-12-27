@@ -330,7 +330,8 @@ fun SegmentedControl(
     modifier: Modifier = Modifier,
     activeDark: Color = Color(0xFF24242A),
     accentActive: Boolean = false,
-    matchParent: Boolean = true
+    matchParent: Boolean = true,
+    labelSize: androidx.compose.ui.unit.TextUnit? = null
 ) {
     val colors = LocalYouTalkColors.current
     val isLight = com.youtalk.app.ui.theme.LocalSurfaceTheme.current ==
@@ -378,7 +379,11 @@ fun SegmentedControl(
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = labelSize ?: MaterialTheme.typography.labelLarge.fontSize
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         color = if (selected) activeText else colors.textSecondary
                     )
