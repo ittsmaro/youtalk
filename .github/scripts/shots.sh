@@ -37,6 +37,7 @@ shot() { # name, extras...
 
 shot 01_api_setup --es yt_screen api
 shot 02_placement --es yt_screen placement
+shot 02b_placement_paper --es yt_screen placement --es yt_theme WARM_PAPER --es yt_accent TEAL
 
 for accent in YELLOW TEAL COBALT CORAL; do
   shot "03_home_dark_${accent}" --es yt_screen home --es yt_theme DARK --es yt_accent $accent
@@ -62,6 +63,7 @@ shot 06g_debrief_loaded_paper --es yt_screen debrief --es yt_debrief loaded --es
 
 shot 07_live_listening --es yt_screen live --es yt_caption "Listening" --es yt_theme DARK --es yt_accent YELLOW
 shot 08_live_speaking --es yt_screen live --es yt_caption "Speaking" --es yt_theme DARK --es yt_accent TEAL
+shot 08b_live_listening_paper --es yt_screen live --es yt_caption "Listening" --es yt_theme WARM_PAPER --es yt_accent COBALT
 shot 09_live_thinking --es yt_screen live --es yt_caption "Thinking…" --es yt_theme WARM_PAPER --es yt_accent COBALT
 shot 10_live_muted --es yt_screen live --es yt_caption "Muted · Data paused" --es yt_theme DARK --es yt_accent CORAL
 shot 11_live_starting --es yt_screen live --es yt_caption "Starting conversation…" --es yt_theme DARK --es yt_accent YELLOW

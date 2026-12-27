@@ -158,7 +158,7 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.width(10.dp))
                 SegmentedControl(
-                    options = listOf("Dark", "Paper"),
+                    options = listOf("Dark", "Warm Paper"),
                     selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
                     onSelect = { index ->
                         scope.launch {
@@ -167,7 +167,7 @@ fun SettingsScreen(
                     },
                     activeDark = Color(0xFF26262C),
                     matchParent = false,
-                    modifier = Modifier.width(168.dp)
+                    modifier = Modifier.width(196.dp)
                 )
             }
 
