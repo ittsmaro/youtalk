@@ -39,6 +39,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up the stable signing key
+        env:
+          KS_B64: ${{ secrets.YOUTALK_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.YOUTALK_KEYSTORE_PASSWORD }}
+          KEY_PW: ${{ secrets.YOUTALK_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.YOUTALK_KEY_ALIAS }}
+        run: |
+          set -e
+          if [ -z "$KS_B64" ]; then echo "signing secrets missing"; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/youtalk-release.jks"
+          {
+            echo "RELEASE_KEYSTORE_PATH=$RUNNER_TEMP/youtalk-release.jks"
+            echo "RELEASE_KEYSTORE_PASSWORD=$KS_PW"
+            echo "RELEASE_KEY_PASSWORD=$KEY_PW"
+            echo "RELEASE_KEY_ALIAS=$KEY_ALIAS"
+          } >> "$GITHUB_ENV"
+
       - name: Unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
@@ -47,6 +64,15 @@ jobs:
 
       - name: Assemble debug APK (no R8, for comparison)
         run: ./gradlew assembleDebug --stacktrace
+
+      - name: Verify both APKs share one signature
+        run: |
+          set -e
+          R=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk | grep -m1 "SHA256:" | tr -d ' ')
+          D=$(keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA256:" | tr -d ' ')
+          echo "release $R"
+          echo "debug   $D"
+          test "$R" = "$D"
 
       - name: Name the APKs
         run: |
@@ -78,11 +104,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="v1.0.3"
-          NOTES="YouTalk v1.0.3 — the AI now speaks first right after setupComplete in all four modes (clientContent turn with turnComplete=true), the Live Room shows a real state caption under the orb (Connecting / Starting conversation / Listening / Speaking / Thinking / Muted - Data paused / Reconnecting n/3), Debrief can no longer hang (20 s budget with real OkHttp call cancellation, live elapsed timer, transcript-only retry, diagnostic card) and its clipped status text is fixed, the orb is now a soft borderless luminous light (no specular dot, no hard rim), plus Home and Settings polish. Includes YouTalk-release.apk (R8) and YouTalk-debug.apk."
+          TAG="v1.0.4"
+          NOTES="YouTalk v1.0.4 — every build from now on is signed with one stable release key, so installing a newer version over an older one updates in place instead of failing with \"App not installed\". Also carries the v1.0.3 work: the AI speaks first right after setupComplete in all four modes, live state captions under the orb, a Debrief that can no longer hang (20 s budget with real call cancellation, transcript-only retry, diagnostic card) and no clipped status text, the soft borderless luminous orb, the Home/Settings polish, and the under-5-second session guard."
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else
-            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.3" --notes "$NOTES"
+            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.4" --notes "$NOTES"
           fi
-          gh release edit "$TAG" --title "YouTalk v1.0.3" --notes "$NOTES"
+          gh release edit "$TAG" --title "YouTalk v1.0.4" --notes "$NOTES"

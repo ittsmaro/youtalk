@@ -21,8 +21,8 @@ android {
         applicationId = "com.youtalk.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
         vectorDrawables { useSupportLibrary = true }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -41,6 +41,13 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
+            // The same stable key signs both builds so a debug install can update over a release
+            // install (and vice versa) instead of failing with "App not installed".
+            signingConfig = if (!releaseKeystorePath.isNullOrBlank()) {
+                signingConfigs.getByName("fromEnv")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         release {
             isMinifyEnabled = true
