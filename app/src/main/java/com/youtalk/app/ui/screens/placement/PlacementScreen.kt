@@ -365,122 +365,133 @@ fun PlacementScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
                 text = "Quick Check",
                 style = com.youtalk.app.ui.theme.YouTalkType.placementHeader,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            Spacer(Modifier.width(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 for (index in 1..3) {
+                    val active = index == viewModel.stage
+                    val done = index < viewModel.stage
                     Box(
                         modifier = Modifier
-                            .size(if (index == viewModel.stage) 10.dp else 7.dp)
+                            .height(6.dp)
+                            .width(if (active) 22.dp else 6.dp)
                             .clip(CircleShape)
                             .background(
-                                if (index <= viewModel.stage) colors.accent
-                                else colors.hairline
+                                when {
+                                    active -> colors.accent
+                                    done -> colors.accent.copy(alpha = 0.42f)
+                                    else -> colors.borderStrong
+                                }
                             )
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
-            Box(
+            Text(
+                text = "Skip",
+                style = com.youtalk.app.ui.theme.YouTalkType.secondaryButton,
+                color = colors.textSecondary,
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(colors.pillInactive)
                     .clickable { viewModel.skip(onEnterApp) }
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = "Skip",
-                    style = com.youtalk.app.ui.theme.YouTalkType.secondaryButton,
-                    color = colors.textSecondary
-                )
-            }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
         }
 
-        Spacer(Modifier.weight(0.12f))
-
-        MorphingThreadVisualizer(
-            mode = when {
-                viewModel.result != null -> OrbMode.IDLE
-                viewModel.running -> OrbMode.LISTENING
-                viewModel.generating -> OrbMode.THINKING
-                viewModel.diagnostics != null -> OrbMode.CONNECTING
-                else -> OrbMode.IDLE
-            },
-            accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp),
-            rms = viewModel.micLevel.value
-        )
-
-        Spacer(Modifier.height(14.dp))
         Box(
             modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.pillInactive)
-                .padding(horizontal = 12.dp, vertical = 5.dp)
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = if (viewModel.result == null) {
-                    "Stage ${viewModel.stage} of 3 · $stageLabel"
-                } else "Your starting point",
-                style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
-                color = if (viewModel.result == null) colors.accentOnLight else colors.textSecondary
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.pillInactive)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = if (viewModel.result == null) {
+                            "Stage ${viewModel.stage} of 3 · $stageLabel"
+                        } else "Your starting point",
+                        style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
+                        color = if (viewModel.result == null) colors.accentOnLight else colors.textSecondary
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                MorphingThreadVisualizer(
+                    mode = when {
+                        viewModel.result != null -> OrbMode.IDLE
+                        viewModel.running -> OrbMode.LISTENING
+                        viewModel.generating -> OrbMode.THINKING
+                        viewModel.diagnostics != null -> OrbMode.CONNECTING
+                        else -> OrbMode.IDLE
+                    },
+                    accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(112.dp),
+                    rms = viewModel.micLevel.value
+                )
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = when {
+                        viewModel.result != null -> ""
+                        viewModel.running -> "Listening"
+                        viewModel.generating -> "Thinking"
+                        else -> "Ready when you are"
+                    },
+                    style = com.youtalk.app.ui.theme.YouTalkType.body,
+                    color = colors.textSecondary
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = when {
+                        viewModel.result != null -> "Your baseline is set"
+                        viewModel.stage == 1 -> "“Walk me through what a relaxing evening looks like for you.”"
+                        viewModel.stage == 2 -> "“Tell me about a small decision that turned out better than you expected.”"
+                        else -> "“Some say social media brings us closer; others say lonelier. Where do you stand?”"
+                    },
+                    style = if (viewModel.result != null) com.youtalk.app.ui.theme.YouTalkType.screenTitle
+                    else com.youtalk.app.ui.theme.YouTalkType.placementCue,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center
+                )
+                if (viewModel.result == null) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "Speak naturally for about a minute. No grammar tricks — just a real chat.",
+                        style = com.youtalk.app.ui.theme.YouTalkType.body,
+                        color = colors.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                if (viewModel.running) {
+                    ConnectionDot(
+                        label = when (viewModel.liveStatus) {
+                            LiveStatus.LIVE -> "Live · ${DrillTimer.format(viewModel.remainingMs)} left"
+                            LiveStatus.RECONNECTING -> "Reconnecting"
+                            LiveStatus.PAUSED -> "Paused"
+                            else -> "Connecting"
+                        },
+                        active = viewModel.liveStatus == LiveStatus.LIVE
+                    )
+                }
+            }
         }
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = when {
-                viewModel.result != null -> ""
-                viewModel.running -> "Listening"
-                viewModel.generating -> "Thinking"
-                else -> "Ready when you are"
-            },
-            style = com.youtalk.app.ui.theme.YouTalkType.body,
-            color = colors.textSecondary
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = when {
-                viewModel.result != null -> "Your baseline is set"
-                viewModel.stage == 1 -> "“Walk me through what a relaxing evening looks like for you.”"
-                viewModel.stage == 2 -> "“Tell me about a small decision that turned out better than you expected.”"
-                else -> "“Some say social media brings us closer; others say lonelier. Where do you stand?”"
-            },
-            style = if (viewModel.result != null) com.youtalk.app.ui.theme.YouTalkType.screenTitle
-            else com.youtalk.app.ui.theme.YouTalkType.placementCue,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center
-        )
-        if (viewModel.result == null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Speak naturally for about a minute. No grammar tricks — just a real chat.",
-                style = com.youtalk.app.ui.theme.YouTalkType.body,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        if (viewModel.running) {
-            ConnectionDot(
-                label = when (viewModel.liveStatus) {
-                    LiveStatus.LIVE -> "Live · ${DrillTimer.format(viewModel.remainingMs)} left"
-                    LiveStatus.RECONNECTING -> "Reconnecting"
-                    LiveStatus.PAUSED -> "Paused"
-                    else -> "Connecting"
-                },
-                active = viewModel.liveStatus == LiveStatus.LIVE
-            )
-        }
-
-        Spacer(Modifier.weight(1f))
 
         AnimatedVisibility(
             visible = viewModel.result != null,

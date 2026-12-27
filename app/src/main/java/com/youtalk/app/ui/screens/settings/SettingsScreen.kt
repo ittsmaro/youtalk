@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +77,7 @@ import kotlinx.coroutines.launch
  * Settings is a full screen, not a sheet. Order, spacing and type follow
  * youtalk_prototype_v2_thread.html exactly.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     container: AppContainer,
@@ -412,13 +412,12 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(Modifier.height(12.dp))
-        LazyRow(
+        androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(end = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(GeminiConfig.PREBUILT_VOICES.size) { index ->
-                val (name, tone) = GeminiConfig.PREBUILT_VOICES[index]
+            GeminiConfig.PREBUILT_VOICES.forEach { (name, tone) ->
                 val selected = prefs.voice == name
                 Box(
                     modifier = Modifier
@@ -434,7 +433,7 @@ fun SettingsScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             scope.launch { container.prefs.setVoice(name) }
                         }
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 11.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -442,7 +441,6 @@ fun SettingsScreen(
                         style = YouTalkType.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 11.sp),
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
                         color = if (selected) colors.accentOnLight else colors.textSecondary
                     )
                 }
