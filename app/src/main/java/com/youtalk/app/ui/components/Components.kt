@@ -31,6 +31,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -62,46 +66,50 @@ fun PrimaryPill(
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "pillScale"
     )
-    Box(
-        modifier = modifier
-            .scale(scale)
-            // the prototype's soft accent halo: box-shadow 0 10px 26px accent-glow,
-            // layered so the falloff matches its measured intensity
-            .shadow(
-                elevation = 12.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = colors.accentGlow,
-                spotColor = colors.accentGlow
-            )
-            .shadow(
-                elevation = 20.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = colors.accentGlow,
-                spotColor = colors.accentGlow
-            )
-            .shadow(
-                elevation = 30.dp,
-                shape = RoundedCornerShape(28.dp),
-                ambientColor = colors.accentGlow,
-                spotColor = colors.accentGlow
-            )
-            .height(56.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .background(if (enabled) colors.accent else colors.accent.copy(alpha = 0.35f))
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled && !showProgress,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = if (showProgress) "Please wait…" else text,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.onAccent
+    // The prototype's soft accent halo (box-shadow 0 10px 26px accent-glow). Compose's
+    // coloured elevation shadow renders far too faint on the emulator, so the halo is
+    // painted as stacked translucent capsules that fade outward, drawn behind the pill.
+    Box(modifier = modifier.scale(scale)) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .drawBehind {
+                    if (!enabled) return@drawBehind
+                    val layers = 10
+                    val step = 2.2.dp.toPx()
+                    for (i in layers downTo 1) {
+                        val grow = step * i
+                        val alpha = 0.062f * (1f - (i - 1) / layers.toFloat())
+                        drawRoundRect(
+                            color = colors.accent.copy(alpha = alpha),
+                            topLeft = Offset(-grow * 0.55f, grow * 0.45f),
+                            size = Size(size.width + grow * 1.1f, size.height + grow * 1.05f),
+                            cornerRadius = CornerRadius(size.height / 2f + grow * 0.5f)
+                        )
+                    }
+                }
         )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(if (enabled) colors.accent else colors.accent.copy(alpha = 0.35f))
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled && !showProgress,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (showProgress) "Please wait…" else text,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onAccent
+            )
+        }
     }
 }
 
