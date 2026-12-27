@@ -68,11 +68,12 @@ jobs:
       - name: Verify both APKs share one signature
         run: |
           set -e
-          R=$(keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk | grep -m1 "SHA256:" | tr -d ' ')
-          D=$(keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA256:" | tr -d ' ')
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          R=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
+          D=$("$APKSIGNER" verify --print-certs app/build/outputs/apk/debug/app-debug.apk | grep -m1 "SHA-256 digest" | awk '{print $NF}')
           echo "release $R"
           echo "debug   $D"
-          test "$R" = "$D"
+          test -n "$R" && test "$R" = "$D"
 
       - name: Name the APKs
         run: |
