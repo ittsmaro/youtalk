@@ -6,6 +6,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -582,75 +585,118 @@ fun DebriefScreen(
         Spacer(Modifier.height(14.dp))
 
         if (viewModel.corrections.isNotEmpty()) {
+            // Key Moments: one card per moment, with the learner's words quoted on top.
             StaggeredReveal(index++) {
-                SectionCard {
-                    CardLabel(text = "Key Moments")
-                    Spacer(Modifier.height(12.dp))
-                    viewModel.corrections.forEachIndexed { itemIndex, item ->
-                        if (itemIndex > 0) Spacer(Modifier.height(14.dp))
-                        Text("You said", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
-                        Text(item.youSaid, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.height(4.dp))
-                        Text("More natural", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                        Text(
-                            item.moreNatural,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (item.why.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(item.why, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                CardLabel(text = "Key Moments")
+            }
+            viewModel.corrections.forEach { item ->
+                Spacer(Modifier.height(10.dp))
+                StaggeredReveal(index++) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, colors.hairline, RoundedCornerShape(18.dp))
+                            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .fillMaxHeight()
+                                    .background(colors.accent)
+                            )
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "“${item.youSaid}”",
+                                    style = YouTalkType.body,
+                                    color = colors.textSecondary
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "“${item.moreNatural}”",
+                                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                if (item.why.isNotBlank()) {
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        text = item.why,
+                                        style = YouTalkType.body,
+                                        color = colors.textDim
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         if (viewModel.vocab.isNotEmpty()) {
             StaggeredReveal(index++) {
-                SectionCard {
-                    CardLabel(text = "Vocab Upgrade (+1 Level)")
-                    Spacer(Modifier.height(12.dp))
-                    viewModel.vocab.forEachIndexed { itemIndex, item ->
-                        if (itemIndex > 0) Spacer(Modifier.height(14.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(item.simpleWord, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-                            Text("  →  ", style = MaterialTheme.typography.bodyMedium, color = colors.accent)
-                            Text(
-                                item.upgrade,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        if (item.example.isNotBlank()) {
-                            Spacer(Modifier.height(3.dp))
-                            Text(item.example, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                        }
+                CardLabel(text = "Vocab Upgrade (+1 Level)")
+            }
+            Spacer(Modifier.height(10.dp))
+            viewModel.vocab.forEach { item ->
+                StaggeredReveal(index++) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.simpleWord,
+                            style = YouTalkType.body,
+                            color = colors.textSecondary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = item.upgrade,
+                            style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accentOnLight
+                        )
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
         }
 
         StaggeredReveal(index++) {
-            SectionCard {
-                CardLabel(text = "Next Session Prompt")
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.accentSoft)
+                    .border(1.dp, colors.accentBorder, RoundedCornerShape(20.dp))
+                    .padding(16.dp)
+            ) {
+                Text(
+                    text = "NEXT SESSION PROMPT",
+                    style = YouTalkType.cardLabel,
+                    color = colors.accentOnLight
+                )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = entity?.nextPrompt.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }
 
         Spacer(Modifier.height(18.dp))
-        PrimaryPill(text = "Practice Again", onClick = onPracticeNext, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(10.dp))
-        SecondaryPill(text = "Done", onClick = onBackHome, modifier = Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SecondaryPill(text = "Done", onClick = onBackHome, modifier = Modifier.weight(1f))
+            PrimaryPill(text = "Practice Again", onClick = onPracticeNext, modifier = Modifier.weight(1f))
+        }
         Spacer(Modifier.height(28.dp))
     }
 }
