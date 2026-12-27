@@ -11,6 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -362,6 +366,12 @@ fun PlacementScreen(
                 .padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = "Quick Check",
+                style = com.youtalk.app.ui.theme.YouTalkType.placementHeader,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.width(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (index in 1..3) {
                     Box(
@@ -401,10 +411,30 @@ fun PlacementScreen(
         )
 
         Spacer(Modifier.height(14.dp))
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(colors.pillInactive)
+                .padding(horizontal = 12.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = if (viewModel.result == null) stageLabel else "Your starting point",
+                style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
+                color = colors.textSecondary
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         Text(
-            text = if (viewModel.result == null) stageLabel else "Your starting point",
-            style = MaterialTheme.typography.titleMedium,
-            color = colors.textSecondary
+            text = when {
+                viewModel.result != null -> "Your baseline is set"
+                viewModel.stage == 1 -> "Tell me how your morning went, in a few sentences."
+                viewModel.stage == 2 -> "What is something you changed your mind about?"
+                else -> "Should everyone work from home? Take a side."
+            },
+            style = if (viewModel.result != null) com.youtalk.app.ui.theme.YouTalkType.screenTitle
+            else com.youtalk.app.ui.theme.YouTalkType.placementCue,
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
         )
         Spacer(Modifier.height(6.dp))
         if (viewModel.running) {
@@ -429,21 +459,45 @@ fun PlacementScreen(
             Column {
                 val result = viewModel.result
                 if (result != null) {
-                    SectionCard {
-                        CardLabel(text = "Placement")
-                        Spacer(Modifier.height(12.dp))
-                        ResultRow("Speaking Level", result.speakingLevel)
-                        Spacer(Modifier.height(10.dp))
-                        ResultRow("Ideas & Vocab Depth", result.ideasDepth)
-                        Spacer(Modifier.height(10.dp))
-                        ResultRow("Primary Focus", result.primaryFocus)
-                        viewModel.resultNote?.let { note ->
-                            Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        MetricCard("SPEAKING LEVEL", result.speakingLevel, Modifier.weight(1f))
+                        MetricCard("IDEAS & VOCAB", result.ideasDepth, Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(1.dp, colors.hairline, RoundedCornerShape(22.dp))
+                            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .background(colors.accent)
+                        )
+                        Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = note,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "PRIMARY FOCUS",
+                                style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
                                 color = colors.textSecondary
                             )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = result.primaryFocus,
+                                style = com.youtalk.app.ui.theme.YouTalkType.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            viewModel.resultNote?.let { note ->
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = note,
+                                    style = com.youtalk.app.ui.theme.YouTalkType.body,
+                                    color = colors.textSecondary
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -558,6 +612,30 @@ private fun ResultRow(label: String, value: String) {
             text = value,
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, modifier: Modifier = Modifier) {
+    val colors = LocalYouTalkColors.current
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, colors.hairline, RoundedCornerShape(22.dp))
+            .padding(16.dp)
+    ) {
+        Text(
+            text = label,
+            style = com.youtalk.app.ui.theme.YouTalkType.cardLabel,
+            color = colors.textSecondary
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = value,
+            style = com.youtalk.app.ui.theme.YouTalkType.metricValue,
             color = MaterialTheme.colorScheme.onSurface
         )
     }
