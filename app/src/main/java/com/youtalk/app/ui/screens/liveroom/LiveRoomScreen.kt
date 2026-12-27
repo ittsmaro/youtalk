@@ -539,10 +539,13 @@ fun LiveRoomScreen(
         }
 
         // active resolved topic, muted
-        if (viewModel.activeTopic.isNotBlank()) {
+        val shownTopic = viewModel.activeTopic.ifBlank {
+            if (preview) "A trip that did not go to plan" else ""
+        }
+        if (shownTopic.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = viewModel.activeTopic,
+                text = shownTopic,
                 style = YouTalkType.body,
                 color = colors.textDim,
                 maxLines = 1,

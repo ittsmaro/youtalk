@@ -60,6 +60,7 @@ import com.youtalk.app.ui.components.SectionCard
 import com.youtalk.app.ui.components.StaggeredReveal
 import com.youtalk.app.ui.theme.LocalYouTalkColors
 import com.youtalk.app.ui.theme.TabularNumbers
+import com.youtalk.app.ui.theme.YouTalkType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -190,6 +191,19 @@ class DebriefViewModel(
                 )
             }
         }
+    }
+
+    /** "Free Talk · 3:07" for the header chip, empty when nothing is known yet. */
+    fun chipLabel(): String {
+        val mode = entity?.mode ?: session?.mode ?: return ""
+        val seconds = entity?.durationSeconds ?: session?.durationSeconds ?: 0
+        val label = when (mode) {
+            "FREE_TALK" -> "Free Talk"
+            "DRILL" -> "4/3/2 Drill"
+            "DEEP_TOPIC" -> "Deep Topic"
+            else -> mode
+        }
+        return if (seconds > 0) "%s · %d:%02d".format(label, seconds / 60, seconds % 60) else label
     }
 
     private fun loadExisting() {
@@ -406,11 +420,32 @@ fun DebriefScreen(
             .padding(horizontal = 22.dp)
     ) {
         Spacer(Modifier.height(18.dp))
-        Text(
-            text = "Debrief",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Session Complete",
+                style = YouTalkType.screenTitle,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.weight(1f))
+            val chip = viewModel.chipLabel()
+            if (chip.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.pillInactive)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = chip,
+                        style = YouTalkType.cardLabel.merge(TabularNumbers),
+                        color = colors.textSecondary
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(16.dp))
 
         if (viewModel.loading) {

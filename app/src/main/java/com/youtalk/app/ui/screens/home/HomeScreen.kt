@@ -241,7 +241,8 @@ fun HomeScreen(
             }
         }
 
-        if (warmUp != null) {
+        val warmUpText = warmUp ?: "Start with something small: what did you do today that you'd happily do again?"
+        if (true) {
             Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier
@@ -269,14 +270,14 @@ fun HomeScreen(
                         )
                         Spacer(Modifier.weight(1f))
                         Text(
-                            text = "Last debrief ›",
+                            text = if (warmUp != null) "Last debrief ›" else "First time ›",
                             style = YouTalkType.cardLabel,
                             color = colors.accentOnLight
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        text = warmUp,
+                        text = warmUpText,
                         style = YouTalkType.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
