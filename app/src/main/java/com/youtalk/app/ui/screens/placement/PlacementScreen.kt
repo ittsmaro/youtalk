@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -386,11 +387,19 @@ fun PlacementScreen(
                 }
             }
             Spacer(Modifier.weight(1f))
-            SecondaryPill(
-                text = "Skip",
-                onClick = { viewModel.skip(onEnterApp) },
-                modifier = Modifier.height(38.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(colors.pillInactive)
+                    .clickable { viewModel.skip(onEnterApp) }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Skip",
+                    style = com.youtalk.app.ui.theme.YouTalkType.secondaryButton,
+                    color = colors.textSecondary
+                )
+            }
         }
 
         Spacer(Modifier.weight(0.6f))
