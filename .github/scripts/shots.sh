@@ -6,11 +6,20 @@ ACT=$PKG/.MainActivity
 mkdir -p shots
 
 adb wait-for-device
-# let the launcher settle
-until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 2; done
-sleep 5
+# wait for a real boot: sys.boot_completed AND the activity service answering
+until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
+for i in $(seq 1 40); do
+  if adb shell service check activity 2>/dev/null | grep -q "found"; then break; fi
+  sleep 3
+done
+until adb shell pm path android >/dev/null 2>&1; do sleep 3; done
+sleep 15
 
-adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+for i in $(seq 1 5); do
+  if adb install -r -g app/build/outputs/apk/debug/app-debug.apk | tee /tmp/install.log | grep -q "Success"; then break; fi
+  sleep 5
+done
+grep -q "Success" /tmp/install.log || { echo "install failed"; cat /tmp/install.log; exit 1; }
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb shell settings put global animator_duration_scale 0
