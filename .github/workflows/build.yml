@@ -83,5 +83,6 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else
-            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.1" --notes "$NOTES"
+            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.3" --notes "$NOTES"
           fi
+          gh release edit "$TAG" --title "YouTalk v1.0.3" --notes "$NOTES"
