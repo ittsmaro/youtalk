@@ -328,13 +328,13 @@ fun DebriefScreen(
 ) {
     val colors = LocalYouTalkColors.current
     val clipboard = LocalClipboardManager.current
+    val viewModel: DebriefViewModel = viewModel(
+        factory = viewModelFactory { initializer { DebriefViewModel(container, debriefId) } }
+    )
     androidx.activity.compose.BackHandler {
         viewModel.cancelWork()
         onBackHome()
     }
-    val viewModel: DebriefViewModel = viewModel(
-        factory = viewModelFactory { initializer { DebriefViewModel(container, debriefId) } }
-    )
 
     Column(
         modifier = Modifier
