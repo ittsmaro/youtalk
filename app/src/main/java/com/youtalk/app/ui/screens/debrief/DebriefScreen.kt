@@ -568,32 +568,18 @@ fun DebriefScreen(
         val entity = viewModel.entity
         var index = 0
 
+        // The prototype goes straight to Key Moments: mode and duration live in the header chip.
         StaggeredReveal(index++) {
-            SectionCard {
-                CardLabel(text = "Session Snapshot")
-                Spacer(Modifier.height(8.dp))
+            if (!entity?.snapshot.isNullOrBlank()) {
                 Text(
                     text = entity?.snapshot.orEmpty(),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    style = YouTalkType.body,
+                    color = colors.textSecondary
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    MetaText("Mode", modeLabel(entity?.mode))
-                    MetaText("Duration", formatDuration(entity?.durationSeconds ?: 0), tabular = true)
-                }
-                if (!entity?.topic.isNullOrBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = entity?.topic.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
             }
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(14.dp))
 
         if (viewModel.corrections.isNotEmpty()) {
             StaggeredReveal(index++) {
