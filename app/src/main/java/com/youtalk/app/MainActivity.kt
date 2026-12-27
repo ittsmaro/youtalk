@@ -28,27 +28,23 @@ class MainActivity : ComponentActivity() {
             DemoRoute.theme = intent?.getStringExtra("yt_theme")
             DemoRoute.accent = intent?.getStringExtra("yt_accent")
             DemoRoute.debrief = intent?.getStringExtra("yt_debrief")
-            val theme = DemoRoute.theme
-            val accent = DemoRoute.accent
-            if (theme != null || accent != null) {
-                kotlinx.coroutines.MainScope().launch {
-                    runCatching {
-                        if (theme != null) container.prefs.setTheme(
-                            com.youtalk.app.core.theme.SurfaceTheme.valueOf(theme.uppercase())
-                        )
-                        if (accent != null) container.prefs.setAccent(
-                            com.youtalk.app.core.theme.AccentColor.valueOf(accent.uppercase())
-                        )
-                    }
-                }
-            }
         }
         setContent {
             val prefs by container.prefs.prefs.collectAsStateWithLifecycle(initialValue = null)
             val resolved = prefs ?: AppPrefs()
+            // Demo/screenshot overrides win over the saved prefs, applied synchronously so a
+            // capture can never race the theme write. They are never persisted.
+            val demoTheme = if (BuildConfig.DEBUG) DemoRoute.theme?.let {
+                runCatching { com.youtalk.app.core.theme.SurfaceTheme.valueOf(it.uppercase()) }.getOrNull()
+            } else null
+            val demoAccent = if (BuildConfig.DEBUG) DemoRoute.accent?.let {
+                runCatching { com.youtalk.app.core.theme.AccentColor.valueOf(it.uppercase()) }.getOrNull()
+            } else null
+            val theme = demoTheme ?: resolved.theme
+            val accent = demoAccent ?: resolved.accent
             // API Setup is locked to Dark + Solar Yellow; every other screen follows the saved theme.
-            val lockedDark = !resolved.hasApiKey
-            val dark = lockedDark || resolved.theme == com.youtalk.app.core.theme.SurfaceTheme.DARK
+            val lockedDark = !resolved.hasApiKey && demoTheme == null
+            val dark = lockedDark || theme == com.youtalk.app.core.theme.SurfaceTheme.DARK
             val view = androidx.compose.ui.platform.LocalView.current
             androidx.compose.runtime.SideEffect {
                 val barColor = if (dark) 0xFF0D0D10.toInt() else 0xFFF7F5F0.toInt()
@@ -59,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
-            YouTalkTheme(theme = resolved.theme, accent = resolved.accent) {
+            YouTalkTheme(theme = theme, accent = accent) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
