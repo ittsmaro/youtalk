@@ -598,7 +598,7 @@ fun DebriefScreen(
         if (viewModel.corrections.isNotEmpty()) {
             StaggeredReveal(index++) {
                 SectionCard {
-                    CardLabel(text = "Key Moments to Polish")
+                    CardLabel(text = "Key Moments")
                     Spacer(Modifier.height(12.dp))
                     viewModel.corrections.forEachIndexed { itemIndex, item ->
                         if (itemIndex > 0) Spacer(Modifier.height(14.dp))
@@ -625,7 +625,7 @@ fun DebriefScreen(
         if (viewModel.vocab.isNotEmpty()) {
             StaggeredReveal(index++) {
                 SectionCard {
-                    CardLabel(text = "Vocabulary Upgrades")
+                    CardLabel(text = "Vocab Upgrade (+1 Level)")
                     Spacer(Modifier.height(12.dp))
                     viewModel.vocab.forEachIndexed { itemIndex, item ->
                         if (itemIndex > 0) Spacer(Modifier.height(14.dp))
@@ -662,9 +662,9 @@ fun DebriefScreen(
         }
 
         Spacer(Modifier.height(18.dp))
-        PrimaryPill(text = "Practice Next", onClick = onPracticeNext, modifier = Modifier.fillMaxWidth())
+        PrimaryPill(text = "Practice Again", onClick = onPracticeNext, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
-        SecondaryPill(text = "Back Home", onClick = onBackHome, modifier = Modifier.fillMaxWidth())
+        SecondaryPill(text = "Done", onClick = onBackHome, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(28.dp))
     }
 }
