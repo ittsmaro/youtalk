@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -506,6 +507,7 @@ fun LiveRoomScreen(
                         .clip(CircleShape)
                         .background(
                             when {
+                                preview && com.youtalk.app.DemoRoute.caption?.startsWith("Muted") != true -> colors.accent
                                 viewModel.muted -> colors.textDim
                                 viewModel.status == LiveStatus.LIVE -> colors.accent
                                 viewModel.status == LiveStatus.RECONNECTING -> colors.amber
@@ -527,6 +529,7 @@ fun LiveRoomScreen(
                     .size(36.dp)
                     .clip(CircleShape)
                     .background(if (viewModel.transcriptVisible) colors.accentSoft else colors.pillInactive)
+                    .border(1.dp, colors.borderStrong, CircleShape)
                     .clickable { viewModel.toggleTranscript() },
                 contentAlignment = Alignment.Center
             ) {

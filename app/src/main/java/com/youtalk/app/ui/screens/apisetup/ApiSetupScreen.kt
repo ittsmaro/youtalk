@@ -191,10 +191,11 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(22.dp))
-            // ---- key icon ring, left aligned ----
+            // ---- key icon ring, centred like the prototype ----
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -214,13 +215,15 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
             Text(
                 text = "Connect your Gemini key",
                 style = com.youtalk.app.ui.theme.YouTalkType.apiHeadline,
-                color = MaterialTheme.colorScheme.onBackground
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Paste your free Google AI Studio key. It stays encrypted on this device.",
                 style = com.youtalk.app.ui.theme.YouTalkType.body,
-                color = colors.textSecondary
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center
             )
 
             Spacer(Modifier.height(18.dp))
@@ -312,9 +315,9 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
             SectionCard {
                 CardLabel(text = "How?")
                 Spacer(Modifier.height(10.dp))
-                StepRow(number = "1", text = "Sign in with Google and tap Create API key.")
-                StepRow(number = "2", text = "Copy the key and come back here.")
-                StepRow(number = "3", text = "Tap Paste, then Continue.")
+                StepRow(number = "1", text = "Open Google AI Studio and sign in")
+                StepRow(number = "2", text = "Tap “Create API key” (free tier works)")
+                StepRow(number = "3", text = "Paste the key above and start speaking")
             }
 
             Spacer(Modifier.height(14.dp))

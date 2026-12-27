@@ -152,10 +152,9 @@ fun SettingsScreen(
                     )
                     Text(
                         text = "Dark charcoal or warm paper",
-                        style = YouTalkType.body.copy(fontSize = 11.5.sp),
+                        style = YouTalkType.body.copy(fontSize = 11.sp),
                         color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        maxLines = 1
                     )
                 }
                 Spacer(Modifier.width(10.dp))
@@ -450,12 +449,6 @@ fun SettingsScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text(
-            text = "CUSTOM PREBUILT VOICE",
-            style = YouTalkType.cardLabel,
-            color = colors.textDim
-        )
-        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()

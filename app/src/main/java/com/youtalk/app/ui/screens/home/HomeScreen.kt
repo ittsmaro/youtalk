@@ -131,7 +131,7 @@ fun HomeScreen(
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(18.dp),
                     tint = colors.textSecondary
                 )
             }
