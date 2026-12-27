@@ -347,9 +347,12 @@ fun DebriefScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 MorphingThreadVisualizer(
-                    mode = OrbMode.THINKING,
+                    mode = com.youtalk.app.ui.components.ThreadState.THINKING,
                     accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
-                    modifier = Modifier.size(112.dp)
+                    compact = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(

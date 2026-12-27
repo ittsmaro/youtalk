@@ -176,7 +176,7 @@ fun SettingsBottomSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AccentColor.entries.forEach { accent ->
                     AccentSwatch(
-                        color = androidx.compose.ui.graphics.Color(Palette.accent(accent).primary),
+                        color = androidx.compose.ui.graphics.Color(Palette.accent(com.youtalk.app.ui.theme.LocalSurfaceTheme.current, accent).primary),
                         selected = prefs.accent == accent,
                         onClick = { scope.launch { container.prefs.setAccent(accent) } }
                     )

@@ -368,8 +368,10 @@ fun PlacementScreen(container: AppContainer, onEnterApp: () -> Unit) {
                 else -> OrbMode.IDLE
             },
             accent = com.youtalk.app.core.theme.AccentColor.YELLOW,
-            modifier = Modifier.size(244.dp),
-            micLevel = { viewModel.micLevel.value }
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp),
+            rms = viewModel.micLevel.value
         )
 
         Spacer(Modifier.height(14.dp))

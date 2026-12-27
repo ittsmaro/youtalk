@@ -80,7 +80,6 @@ import com.youtalk.app.ui.components.DockButton
 import com.youtalk.app.ui.components.OrbMode
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SecondaryPill
-import com.youtalk.app.ui.components.roundProgress
 import com.youtalk.app.ui.theme.LocalYouTalkColors
 import com.youtalk.app.ui.theme.TabularNumbers
 import kotlinx.coroutines.delay
@@ -511,15 +510,10 @@ fun LiveRoomScreen(
                 MorphingThreadVisualizer(
                     mode = orbMode,
                     accent = accentColor,
-                    modifier = Modifier.size(244.dp),
-                    micLevel = { viewModel.micLevel.value },
-                    playbackLevel = { viewModel.playbackLevel.value },
-                    progress = if (viewModel.isDrill) {
-                        roundProgress(
-                            viewModel.drillState.remainingMs,
-                            GeminiConfig.DRILL_ROUND_MS.getOrElse(viewModel.drillState.roundIndex) { 240_000L }
-                        )
-                    } else null
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(112.dp),
+                    rms = if (viewModel.modelSpeaking) viewModel.playbackLevel.value else viewModel.micLevel.value
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -528,16 +522,11 @@ fun LiveRoomScreen(
                     color = if (viewModel.muted) colors.textSecondary else MaterialTheme.colorScheme.onBackground
                 )
                 if (viewModel.isDrill) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = DrillTimer.format(viewModel.drillState.remainingMs),
-                        style = MaterialTheme.typography.headlineMedium.merge(TabularNumbers),
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "Round ${viewModel.drillState.roundIndex + 1} of 3",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = colors.textSecondary
+                    Spacer(Modifier.height(14.dp))
+                    com.youtalk.app.ui.components.DrillProgressBar(
+                        roundIndex = viewModel.drillState.roundIndex,
+                        remainingMs = viewModel.drillState.remainingMs,
+                        totalMs = GeminiConfig.DRILL_ROUND_MS.getOrElse(viewModel.drillState.roundIndex) { 240_000L }
                     )
                 }
                 AnimatedVisibility(

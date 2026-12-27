@@ -24,6 +24,7 @@ import com.youtalk.app.core.theme.SurfaceTheme
 @Immutable
 data class YouTalkExtraColors(
     val hairline: Color,
+    val textPrimary: Color,
     val textSecondary: Color,
     val accent: Color,
     val onAccent: Color,
@@ -50,6 +51,7 @@ val LocalSurfaceTheme = staticCompositionLocalOf { SurfaceTheme.DARK }
 val LocalYouTalkColors = staticCompositionLocalOf {
     YouTalkExtraColors(
         hairline = Color(0x14FFFFFF),
+        textPrimary = Color(0xFFF4F4F6),
         textSecondary = Color(0xFF9A9AA6),
         accent = Color(0xFFFFD60A),
         onAccent = Color(0xFF141414),
@@ -125,6 +127,7 @@ fun YouTalkTheme(
         LocalSurfaceTheme provides theme,
         LocalYouTalkColors provides YouTalkExtraColors(
             hairline = border,
+            textPrimary = textPrimary,
             textSecondary = textMuted,
             accent = primary,
             onAccent = ink,
