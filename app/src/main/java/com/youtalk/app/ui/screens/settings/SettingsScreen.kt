@@ -112,7 +112,7 @@ fun SettingsScreen(
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 22.dp)
-            .padding(top = 8.dp, bottom = 26.dp)
+            .padding(top = 8.dp, bottom = 40.dp)
     ) {
         // ---- top bar ----
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -356,7 +356,13 @@ fun SettingsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "CUSTOM PREBUILT VOICE",
+            style = YouTalkType.cardLabel,
+            color = colors.textDim
+        )
+        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()

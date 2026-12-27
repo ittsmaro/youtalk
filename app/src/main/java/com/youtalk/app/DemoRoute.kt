@@ -9,4 +9,5 @@ object DemoRoute {
     var caption: String? = null
     var theme: String? = null
     var accent: String? = null
+    var debrief: String? = null
 }

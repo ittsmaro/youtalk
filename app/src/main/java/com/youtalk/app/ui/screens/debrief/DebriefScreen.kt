@@ -128,7 +128,68 @@ class DebriefViewModel(
     }
 
     init {
-        if (session != null) generate() else loadExisting()
+        if (com.youtalk.app.BuildConfig.DEBUG && com.youtalk.app.DemoRoute.debrief != null) {
+            applyDemo(com.youtalk.app.DemoRoute.debrief!!)
+        } else if (session != null) {
+            generate()
+        } else {
+            loadExisting()
+        }
+    }
+
+    /** Screenshot harness only: renders a pane without a key or a real session. */
+    private fun applyDemo(kind: String) {
+        when (kind) {
+            "short" -> {
+                loading = false
+                tooShort = true
+            }
+            "error" -> {
+                loading = false
+                failure = DebriefFailure(
+                    stage = DebriefStage.WAITING,
+                    httpCode = 404,
+                    exception = "HTTP 404 Model not found"
+                )
+            }
+            "loading" -> {
+                loading = true
+                stage = DebriefStage.WAITING
+                viewModelScope.launch {
+                    while (loading) {
+                        kotlinx.coroutines.delay(1_000)
+                        elapsedSeconds += 1
+                    }
+                }
+            }
+            else -> {
+                loading = false
+                entity = DebriefEntity(
+                    id = -1L,
+                    mode = "FREE_TALK",
+                    topic = "A trip that did not go to plan",
+                    durationSeconds = 187,
+                    snapshot = "You kept the story moving and stayed easy to follow. Two phrases came out more formal than they needed to be.",
+                    nextPrompt = "Tell me about a time you changed your mind about something small."
+                )
+                corrections = listOf(
+                    Correction(
+                        youSaid = "I was very much tired at that moment.",
+                        moreNatural = "I was pretty wiped out at that point.",
+                        why = "Native speakers reach for a lighter phrase here."
+                    ),
+                    Correction(
+                        youSaid = "We discussed about the plan.",
+                        moreNatural = "We talked through the plan.",
+                        why = ""Discuss" never takes "about"."
+                    )
+                )
+                vocab = listOf(
+                    VocabUpgrade("very big", "huge", "The queue was huge."),
+                    VocabUpgrade("good idea", "solid call", "Splitting early was a solid call.")
+                )
+            }
+        }
     }
 
     private fun loadExisting() {

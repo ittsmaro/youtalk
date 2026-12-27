@@ -75,6 +75,7 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
         "home" -> Routes.HOME
         "settings" -> Routes.SETTINGS
         "live" -> Routes.liveRoom("FREE_TALK")
+        "debrief" -> Routes.debrief(-1L)
         else -> when {
             !prefs.hasApiKey -> Routes.API_SETUP
             !prefs.placementCompleted -> Routes.PLACEMENT

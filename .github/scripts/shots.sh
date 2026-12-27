@@ -37,6 +37,20 @@ done
 shot 05_settings_dark --es yt_screen settings --es yt_theme DARK --es yt_accent YELLOW
 shot 06_settings_paper --es yt_screen settings --es yt_theme WARM_PAPER --es yt_accent TEAL
 
+# settings scrolled to the bottom
+adb shell am force-stop $PKG; sleep 1
+adb shell am start -W -n $ACT --es yt_screen settings --es yt_theme DARK --es yt_accent YELLOW >/dev/null
+sleep 5
+adb shell input swipe 540 1800 540 600 300; sleep 1
+adb shell input swipe 540 1800 540 600 300; sleep 2
+adb exec-out screencap -p > "shots/06b_settings_dark_bottom.png"
+
+shot 06c_debrief_loading --es yt_screen debrief --es yt_debrief loading --es yt_theme DARK --es yt_accent YELLOW
+shot 06d_debrief_loaded --es yt_screen debrief --es yt_debrief loaded --es yt_theme DARK --es yt_accent YELLOW
+shot 06e_debrief_error --es yt_screen debrief --es yt_debrief error --es yt_theme DARK --es yt_accent YELLOW
+shot 06f_debrief_short --es yt_screen debrief --es yt_debrief short --es yt_theme DARK --es yt_accent YELLOW
+shot 06g_debrief_loaded_paper --es yt_screen debrief --es yt_debrief loaded --es yt_theme WARM_PAPER --es yt_accent TEAL
+
 shot 07_live_listening --es yt_screen live --es yt_caption "Listening" --es yt_theme DARK --es yt_accent YELLOW
 shot 08_live_speaking --es yt_screen live --es yt_caption "Speaking" --es yt_theme DARK --es yt_accent TEAL
 shot 09_live_thinking --es yt_screen live --es yt_caption "Thinking…" --es yt_theme WARM_PAPER --es yt_accent COBALT

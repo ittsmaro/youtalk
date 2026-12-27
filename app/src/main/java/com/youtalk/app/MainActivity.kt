@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
             DemoRoute.caption = intent?.getStringExtra("yt_caption")
             DemoRoute.theme = intent?.getStringExtra("yt_theme")
             DemoRoute.accent = intent?.getStringExtra("yt_accent")
+            DemoRoute.debrief = intent?.getStringExtra("yt_debrief")
             val theme = DemoRoute.theme
             val accent = DemoRoute.accent
             if (theme != null || accent != null) {
