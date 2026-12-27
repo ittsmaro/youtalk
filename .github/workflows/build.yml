@@ -105,11 +105,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="v1.0.4"
-          NOTES="YouTalk v1.0.4 — every build from now on is signed with one stable release key, so installing a newer version over an older one updates in place instead of failing with \"App not installed\". Also carries the v1.0.3 work: the AI speaks first right after setupComplete in all four modes, live state captions under the orb, a Debrief that can no longer hang (20 s budget with real call cancellation, transcript-only retry, diagnostic card) and no clipped status text, the soft borderless luminous orb, the Home/Settings polish, and the under-5-second session guard."
+          TAG="v1.0.5"
+          NOTES="YouTalk v1.0.5 — rebuilt on the new visual system: Inter typography, the exact colour and radius token matrix, the Single Morphing Thread replacing the circular orb, a horizontal 4/3/2 progress bar instead of the ring, a full-page Settings screen, deterministic back behaviour, 45 s / 30 s evaluation budgets and stable audio routing. Signed with the same persistent release key as v1.0.4."App not installed\". Also carries the v1.0.3 work: the AI speaks first right after setupComplete in all four modes, live state captions under the orb, a Debrief that can no longer hang (20 s budget with real call cancellation, transcript-only retry, diagnostic card) and no clipped status text, the soft borderless luminous orb, the Home/Settings polish, and the under-5-second session guard."
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else
-            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.4" --notes "$NOTES"
+            gh release create "$TAG" YouTalk-release.apk YouTalk-debug.apk --title "YouTalk v1.0.5" --notes "$NOTES"
           fi
-          gh release edit "$TAG" --title "YouTalk v1.0.4" --notes "$NOTES"
+          gh release edit "$TAG" --title "YouTalk v1.0.5" --notes "$NOTES"
