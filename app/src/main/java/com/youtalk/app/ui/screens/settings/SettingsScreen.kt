@@ -142,38 +142,48 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         // ---- 1. appearance ----
-        SettingsCard(title = "Appearance") {
+        SettingsCard {
+            Text(
+                text = "Appearance",
+                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
             Text(
                 text = "Dark charcoal or warm paper",
                 style = YouTalkType.body,
                 color = colors.textSecondary
             )
             Spacer(Modifier.height(12.dp))
+            SegmentedControl(
+                options = listOf("Dark", "Warm Paper"),
+                selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
+                onSelect = { index ->
+                    scope.launch {
+                        container.prefs.setTheme(if (index == 0) SurfaceTheme.DARK else SurfaceTheme.WARM_PAPER)
+                    }
+                },
+                activeDark = Color(0xFF26262C)
+            )
         }
-        Spacer(Modifier.height(10.dp))
-        SegmentedControl(
-            options = listOf("Dark", "Warm Paper"),
-            selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
-            onSelect = { index ->
-                scope.launch {
-                    container.prefs.setTheme(if (index == 0) SurfaceTheme.DARK else SurfaceTheme.WARM_PAPER)
-                }
-            },
-            activeDark = Color(0xFF26262C)
-        )
 
         Spacer(Modifier.height(22.dp))
 
         // ---- 2. accent colour ----
-        SettingsCard(title = "Accent Color") {
-            Text(
-                text = prefs.accent.label,
-                style = YouTalkType.body,
-                color = colors.textSecondary
-            )
+        SettingsCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Accent Color",
+                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = prefs.accent.label,
+                    style = YouTalkType.microTag,
+                    color = colors.accentOnLight
+                )
+            }
             Spacer(Modifier.height(12.dp))
-        }
-        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -216,6 +226,7 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
         }
 
         Spacer(Modifier.height(22.dp))
