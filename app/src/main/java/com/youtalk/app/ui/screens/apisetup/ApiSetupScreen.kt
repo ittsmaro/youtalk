@@ -169,8 +169,8 @@ fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Connect Gemini API",
-            style = MaterialTheme.typography.headlineMedium,
+            text = "Connect your Gemini key",
+            style = com.youtalk.app.ui.theme.YouTalkType.apiHeadline,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(Modifier.height(6.dp))

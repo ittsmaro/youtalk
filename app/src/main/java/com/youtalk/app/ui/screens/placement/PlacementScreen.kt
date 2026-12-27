@@ -402,7 +402,7 @@ fun PlacementScreen(
             }
         }
 
-        Spacer(Modifier.weight(0.6f))
+        Spacer(Modifier.weight(0.30f))
 
         MorphingThreadVisualizer(
             mode = when {
@@ -458,7 +458,7 @@ fun PlacementScreen(
             )
         }
 
-        Spacer(Modifier.weight(0.7f))
+        Spacer(Modifier.weight(0.22f))
 
         AnimatedVisibility(
             visible = viewModel.result != null,
