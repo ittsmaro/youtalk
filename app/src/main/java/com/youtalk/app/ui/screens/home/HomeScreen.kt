@@ -160,8 +160,10 @@ fun HomeScreen(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = mode.blurb,
-                style = YouTalkType.body,
+                style = YouTalkType.body.copy(fontSize = 12.sp),
                 color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(10.dp))

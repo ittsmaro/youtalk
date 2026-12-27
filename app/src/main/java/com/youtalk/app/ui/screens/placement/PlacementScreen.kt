@@ -402,7 +402,7 @@ fun PlacementScreen(
             }
         }
 
-        Spacer(Modifier.weight(0.55f))
+        Spacer(Modifier.weight(0.12f))
 
         MorphingThreadVisualizer(
             mode = when {

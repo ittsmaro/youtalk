@@ -141,92 +141,109 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
 
-        // ---- 1. appearance ----
+        // ---- 1. appearance + accent, one card as in the prototype ----
         SettingsCard {
-            Text(
-                text = "Appearance",
-                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Dark charcoal or warm paper",
-                style = YouTalkType.body,
-                color = colors.textSecondary
-            )
-            Spacer(Modifier.height(12.dp))
-            SegmentedControl(
-                options = listOf("Dark", "Warm Paper"),
-                selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
-                onSelect = { index ->
-                    scope.launch {
-                        container.prefs.setTheme(if (index == 0) SurfaceTheme.DARK else SurfaceTheme.WARM_PAPER)
-                    }
-                },
-                activeDark = Color(0xFF26262C)
-            )
-        }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Appearance",
+                        style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Dark charcoal or warm paper",
+                        style = YouTalkType.body,
+                        color = colors.textSecondary
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                SegmentedControl(
+                    options = listOf("Dark", "Paper"),
+                    selectedIndex = if (prefs.theme == SurfaceTheme.DARK) 0 else 1,
+                    onSelect = { index ->
+                        scope.launch {
+                            container.prefs.setTheme(if (index == 0) SurfaceTheme.DARK else SurfaceTheme.WARM_PAPER)
+                        }
+                    },
+                    activeDark = Color(0xFF26262C),
+                    matchParent = false,
+                    modifier = Modifier.width(168.dp)
+                )
+            }
 
-        Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(colors.hairline)
+            )
+            Spacer(Modifier.height(14.dp))
 
-        // ---- 2. accent colour ----
-        SettingsCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "Accent Color",
                     style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = prefs.accent.label,
-                    style = YouTalkType.microTag,
-                    color = colors.accentOnLight
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AccentColor.entries.forEach { accent ->
-                val selected = prefs.accent == accent
-                Column(
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) colors.accentSoft else MaterialTheme.colorScheme.surface)
-                        .border(
-                            1.5.dp,
-                            if (selected) colors.accent else colors.hairline,
-                            RoundedCornerShape(16.dp)
-                        )
-                        .clickable {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            scope.launch { container.prefs.setAccent(accent) }
-                        }
-                        .padding(vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .clip(CircleShape)
+                        .background(colors.accentSoft)
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(CircleShape)
-                            .background(Color(Palette.accent(theme, accent).primary))
-                    )
-                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = when (accent) {
-                            AccentColor.YELLOW -> "Yellow"
-                            AccentColor.TEAL -> "Teal"
-                            AccentColor.COBALT -> "Blue"
-                            AccentColor.CORAL -> "Coral"
-                        },
+                        text = prefs.accent.label,
                         style = YouTalkType.microTag,
-                        color = if (selected) colors.accentOnLight else colors.textSecondary
+                        color = colors.accentOnLight
                     )
                 }
             }
-        }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AccentColor.entries.forEach { accent ->
+                    val selected = prefs.accent == accent
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) colors.accentSoft else colors.pillInactive)
+                            .border(
+                                1.5.dp,
+                                if (selected) colors.accent else colors.hairline,
+                                RoundedCornerShape(16.dp)
+                            )
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                scope.launch { container.prefs.setAccent(accent) }
+                            }
+                            .padding(vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(Color(Palette.accent(theme, accent).primary))
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = when (accent) {
+                                AccentColor.YELLOW -> "Yellow"
+                                AccentColor.TEAL -> "Teal"
+                                AccentColor.COBALT -> "Blue"
+                                AccentColor.CORAL -> "Coral"
+                            },
+                            style = YouTalkType.microTag,
+                            color = if (selected) colors.accentOnLight else colors.textSecondary
+                        )
+                    }
+                }
+            }
         }
 
         Spacer(Modifier.height(22.dp))
@@ -482,93 +499,88 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(22.dp))
 
-        // ---- 5. transcript toggle ----
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Show Transcript by default",
-                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Off by default inside the Live Room.",
-                    style = YouTalkType.body,
-                    color = colors.textSecondary
+        // ---- 5-7. the row group: transcript, retake, clear (one card, dividers) ----
+        SettingsCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Show Transcript by default",
+                        style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Keep off to train ear-first fluency",
+                        style = YouTalkType.body,
+                        color = colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = prefs.showTranscriptDefault,
+                    onCheckedChange = { scope.launch { container.prefs.setShowTranscriptDefault(it) } },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedTrackColor = if (isLight) Color(0xFFD4CEC2) else Color(0x29FFFFFF),
+                        uncheckedThumbColor = if (isLight) Color.White else Color(0xFF8E8E99),
+                        uncheckedBorderColor = Color.Transparent
+                    )
                 )
             }
-            Switch(
-                checked = prefs.showTranscriptDefault,
-                onCheckedChange = { scope.launch { container.prefs.setShowTranscriptDefault(it) } },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = colors.onAccent,
-                    checkedTrackColor = colors.accent,
-                    uncheckedTrackColor = if (isLight) Color(0xFFD4CEC2) else Color(0x29FFFFFF),
-                    uncheckedThumbColor = if (isLight) Color.White else Color(0xFF8E8E99),
-                    uncheckedBorderColor = Color.Transparent
-                )
-            )
-        }
 
-        Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            Spacer(Modifier.height(12.dp))
 
-        // ---- 6. retake level check ----
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
-                .clickable(onClick = onRedoPlacement)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Retake Level Check",
-                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.textSecondary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        // ---- 7. clear local data (two taps) ----
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (clearArmed) colors.dangerSoft else MaterialTheme.colorScheme.surface)
-                .border(
-                    1.dp,
-                    if (clearArmed) colors.danger.copy(alpha = 0.4f) else colors.hairline,
-                    RoundedCornerShape(16.dp)
-                )
-                .clickable {
-                    if (clearArmed) {
-                        showClearDialog = true
-                        clearArmed = false
-                    } else {
-                        clearArmed = true
-                    }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onRedoPlacement),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Retake Level Check",
+                        style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Re-run the 3-stage speaking calibration",
+                        style = YouTalkType.body,
+                        color = colors.textSecondary
+                    )
                 }
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = if (clearArmed) "Tap again to clear everything" else "Clear Local Data",
-                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.danger,
-                modifier = Modifier.weight(1f)
-            )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.hairline))
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (clearArmed) {
+                            showClearDialog = true
+                            clearArmed = false
+                        } else {
+                            clearArmed = true
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (clearArmed) "Tap again to clear everything" else "Clear Local Data",
+                    style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.danger,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
 
         Spacer(Modifier.height(22.dp))
