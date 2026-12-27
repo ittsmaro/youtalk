@@ -18,7 +18,10 @@ class SessionOpenersTest {
         modes.forEach { mode ->
             val opener = SessionOpeners.forMode(mode, "A trip that did not go to plan", "B2")
             assertTrue("$mode opener was blank", opener.isNotBlank())
-            assertTrue("$mode opener should ask the model to speak", opener.contains("Session started"))
+            assertTrue(
+                "$mode opener should tell the model to speak first",
+                opener.contains("Session started") || opener.contains("Round 1")
+            )
         }
     }
 

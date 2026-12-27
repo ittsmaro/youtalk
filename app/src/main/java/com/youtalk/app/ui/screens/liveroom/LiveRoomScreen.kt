@@ -222,7 +222,7 @@ class LiveRoomViewModel(
                 roundFlash += 1
             }
             if (drillTimer.roundChanged && state.round != com.youtalk.app.core.drill.DrillRound.DONE) {
-                controller.sendContext(Prompts.contextDrillRound(state.roundIndex, effectiveTopic))
+                controller.sendContext(Prompts.contextDrillRound(state.roundIndex, activeTopic))
             }
         }
     }
