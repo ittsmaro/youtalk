@@ -142,7 +142,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         // ---- 1. appearance ----
-        SectionLabel("APPEARANCE")
+        SettingsCard(title = "Appearance") {
+            Text(
+                text = "Dark charcoal or warm paper",
+                style = YouTalkType.body,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         Spacer(Modifier.height(10.dp))
         SegmentedControl(
             options = listOf("Dark", "Warm Paper"),
@@ -158,7 +165,14 @@ fun SettingsScreen(
         Spacer(Modifier.height(22.dp))
 
         // ---- 2. accent colour ----
-        SectionLabel("ACCENT COLOR")
+        SettingsCard(title = "Accent Color") {
+            Text(
+                text = prefs.accent.label,
+                style = YouTalkType.body,
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(12.dp))
+        }
         Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -217,11 +231,37 @@ fun SettingsScreen(
                 .border(1.dp, colors.hairline, RoundedCornerShape(16.dp))
                 .padding(16.dp)
         ) {
-            Text(
-                text = if (prefs.hasApiKey) "Stored encrypted on this device" else "No key saved yet",
-                style = YouTalkType.body,
-                color = colors.textSecondary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (prefs.hasApiKey) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(colors.success)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                }
+                Text(
+                    text = if (prefs.hasApiKey) "Stored encrypted" else "No key saved yet",
+                    style = YouTalkType.body,
+                    color = colors.textSecondary
+                )
+                if (prefs.hasApiKey) {
+                    Spacer(Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.accentSoft)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = "Encrypted",
+                            style = YouTalkType.microTag,
+                            color = colors.accentOnLight
+                        )
+                    }
+                }
+            }
             if (prefs.hasApiKey && maskedKey.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -577,6 +617,25 @@ fun SettingsScreen(
             }
         )
     }
+}
+
+
+@Composable
+private fun SettingsCard(
+    title: String? = null,
+    subtitle: String? = null,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+) {
+    val colors = LocalYouTalkColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, colors.hairline, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        content = content
+    )
 }
 
 @Composable
