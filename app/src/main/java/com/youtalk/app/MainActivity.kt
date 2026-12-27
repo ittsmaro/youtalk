@@ -1,7 +1,6 @@
 package com.youtalk.app
 
 import android.os.Bundle
-import androidx.lifecycle.lifecycleScope
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,7 +30,7 @@ class MainActivity : ComponentActivity() {
             val theme = DemoRoute.theme
             val accent = DemoRoute.accent
             if (theme != null || accent != null) {
-                androidx.lifecycle.lifecycleScope.launch {
+                kotlinx.coroutines.MainScope().launch {
                     runCatching {
                         if (theme != null) container.prefs.setTheme(
                             com.youtalk.app.core.theme.SurfaceTheme.valueOf(theme.uppercase())
