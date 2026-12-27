@@ -37,6 +37,7 @@ object Routes {
     const val API_SETUP = "api_setup"
     const val PLACEMENT = "placement"
     const val HOME = "home"
+    const val SETTINGS = "settings"
     const val LIVE_ROOM = "live_room/{mode}"
     const val DEBRIEF = "debrief/{id}"
 
@@ -119,6 +120,15 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
                 container = container,
                 prefs = prefs,
                 onStartSpeaking = { mode -> navController.navigate(Routes.liveRoom(mode)) },
+                onRedoPlacement = { navController.navigate(Routes.PLACEMENT) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+            )
+        }
+        composable(Routes.SETTINGS) {
+            com.youtalk.app.ui.screens.settings.SettingsScreen(
+                container = container,
+                prefs = prefs,
+                onBack = { navController.popBackStack() },
                 onRedoPlacement = { navController.navigate(Routes.PLACEMENT) }
             )
         }

@@ -55,7 +55,6 @@ import com.youtalk.app.ui.components.Chip
 import com.youtalk.app.ui.components.Divider
 import com.youtalk.app.ui.components.PrimaryPill
 import com.youtalk.app.ui.components.SectionCard
-import com.youtalk.app.ui.screens.settings.SettingsBottomSheet
 import com.youtalk.app.ui.theme.LocalYouTalkColors
 import com.youtalk.app.ui.theme.YouTalkEasing
 
@@ -117,7 +116,7 @@ fun HomeScreen(
                 )
             }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { showSettings = true }) {
+            IconButton(onClick = { onOpenSettings() }) {
                 Icon(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Settings",
@@ -231,17 +230,6 @@ fun HomeScreen(
         Spacer(Modifier.height(28.dp))
     }
 
-    if (showSettings) {
-        SettingsBottomSheet(
-            container = container,
-            prefs = prefs,
-            onDismiss = { showSettings = false },
-            onRedoPlacement = {
-                showSettings = false
-                onRedoPlacement()
-            }
-        )
-    }
 }
 
 @Composable

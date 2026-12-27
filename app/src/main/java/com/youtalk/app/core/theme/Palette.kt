@@ -9,6 +9,14 @@ enum class SurfaceTheme { DARK, WARM_PAPER }
 
 enum class AccentColor { YELLOW, TEAL, COBALT, CORAL }
 
+val AccentColor.label: String
+    get() = when (this) {
+        AccentColor.YELLOW -> "Solar Yellow"
+        AccentColor.TEAL -> "Teal"
+        AccentColor.COBALT -> "Cobalt Blue"
+        AccentColor.CORAL -> "Warm Coral"
+    }
+
 data class SurfacePalette(
     val background: Long,
     val surface: Long,
