@@ -114,7 +114,7 @@ fun HomeScreen(
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text = prefs.levelLabel.ifBlank { "Unrated" },
+                    text = prefs.levelLabel.ifBlank { "B1 / B2+" },
                     style = YouTalkType.cardLabel,
                     color = colors.textSecondary
                 )
@@ -205,7 +205,7 @@ fun HomeScreen(
                         if (topic.isBlank()) {
                             Text(
                                 text = "What do you want to talk about?",
-                                style = YouTalkType.topicInput,
+                                style = YouTalkType.topicInput.copy(fontSize = 12.5.sp),
                                 color = colors.textSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -252,12 +252,6 @@ fun HomeScreen(
                     .border(1.dp, colors.hairline, RoundedCornerShape(22.dp))
                     .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(3.dp)
-                        .fillMaxHeight()
-                        .background(colors.accent)
-                )
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -285,6 +279,7 @@ fun HomeScreen(
             }
         }
 
+        Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(18.dp))
 
         PrimaryPill(
