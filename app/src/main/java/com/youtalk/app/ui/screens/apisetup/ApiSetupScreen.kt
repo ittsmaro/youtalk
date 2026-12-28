@@ -129,8 +129,23 @@ class ApiSetupViewModel(private val container: AppContainer) : ViewModel() {
     }
 }
 
+/**
+ * API Setup is locked to Dark + Solar Yellow by the specification, whatever theme the user
+ * has saved (spec §3). The lock lives here, inside the screen, so any route that reaches it
+ * gets the same treatment.
+ */
 @Composable
 fun ApiSetupScreen(container: AppContainer, onDone: (Boolean) -> Unit) {
+    com.youtalk.app.ui.theme.YouTalkTheme(
+        theme = com.youtalk.app.core.theme.SurfaceTheme.DARK,
+        accent = com.youtalk.app.core.theme.AccentColor.YELLOW
+    ) {
+        ApiSetupScreenContent(container = container, onDone = onDone)
+    }
+}
+
+@Composable
+private fun ApiSetupScreenContent(container: AppContainer, onDone: (Boolean) -> Unit) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current

@@ -49,7 +49,7 @@ shot() {
 }
 
 shot 01_api_setup        dark  --es yt_screen api --es yt_accent YELLOW
-shot 01b_api_setup_paper paper --es yt_screen api --es yt_accent YELLOW
+shot 01b_api_setup_locked_dark dark --es yt_screen api --es yt_accent YELLOW --es yt_theme WARM_PAPER
 shot 02_placement_dark   dark  --es yt_screen placement --es yt_accent YELLOW
 shot 02b_placement_paper paper --es yt_screen placement --es yt_accent YELLOW
 
