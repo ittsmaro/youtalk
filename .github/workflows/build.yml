@@ -110,7 +110,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG="v1.0.5"
+          TAG="v1.0.6"
           NOTES=$(cat <<'NOTES_EOF'
           YouTalk v1.0.5 — rebuilt on the new visual system.
 

@@ -3,6 +3,7 @@ package com.youtalk.app.session
 import android.content.Context
 import com.youtalk.app.audio.AudioCaptureEngine
 import com.youtalk.app.audio.AudioFocusController
+import com.youtalk.app.audio.AudioRouter
 import com.youtalk.app.audio.AudioPlaybackEngine
 import com.youtalk.app.audio.TempAacRecorder
 import com.youtalk.app.network.GeminiLiveClient
@@ -38,6 +39,10 @@ class LiveSessionController(
     private var capture: AudioCaptureEngine? = null
     private var recorder: TempAacRecorder? = null
     private val focus = AudioFocusController(appContext)
+    private val router = AudioRouter(appContext)
+
+    /** Live routing state for the diagnostics overlay. */
+    val routeState = router.state
 
     private var pumpJob: Job? = null
     private var eventJob: Job? = null
@@ -77,6 +82,7 @@ class LiveSessionController(
         openerSent = false
         _awaitingGreeting.value = false
         if (!focus.request()) return false
+        router.start()
         eventJob?.cancel()
         eventJob = scope.launch {
             client.events.collect { event ->
@@ -204,6 +210,7 @@ class LiveSessionController(
     suspend fun stop(): File? {
         teardownAudio()
         client.disconnect()
+        router.stop()
         focus.release()
         val activeRecorder = recorder
         recorder = null
@@ -220,6 +227,7 @@ class LiveSessionController(
     fun abort() {
         teardownAudio()
         client.disconnect()
+        router.stop()
         focus.release()
         val activeRecorder = recorder
         recorder = null
