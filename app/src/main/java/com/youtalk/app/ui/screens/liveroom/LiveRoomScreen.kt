@@ -510,6 +510,11 @@ fun LiveRoomScreen(
                             // The dot reports connection state, so it is semantic:
                             // green = live, amber = reconnecting, red = error, dim = idle.
                             when {
+                                preview -> when {
+                                    com.youtalk.app.DemoRoute.caption?.startsWith("Muted") == true -> colors.textDim
+                                    com.youtalk.app.DemoRoute.caption?.startsWith("Reconnecting") == true -> colors.amber
+                                    else -> colors.success
+                                }
                                 viewModel.muted -> colors.textDim
                                 viewModel.status == LiveStatus.LIVE -> colors.success
                                 viewModel.status == LiveStatus.RECONNECTING -> colors.amber
