@@ -108,7 +108,20 @@
     width: 168px; height: 168px;
     margin: 6px auto 14px;
   }
-  .orb-wrap canvas { width: 100%; height: 100%; display: block; }
+  .orb-wrap svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .thread-side { stroke: var(--text); stroke-opacity: 0.42; stroke-width: 1.5; stroke-linecap: round; }
+  .thread-bar { fill: var(--text); fill-opacity: 0.92; transform-box: fill-box; transform-origin: center;
+    animation: threadBreath 2.6s ease-in-out infinite; }
+  .thread-cap { fill: var(--accent); }
+  .thread-bar:nth-of-type(4) { animation-delay: -0.35s; }
+  .thread-bar:nth-of-type(5) { animation-delay: -0.7s; }
+  .thread-bar:nth-of-type(6) { animation-delay: -1.05s; }
+  .thread-bar:nth-of-type(7) { animation-delay: -1.4s; }
+  @keyframes threadBreath {
+    0%, 100% { transform: scaleY(0.86); }
+    50% { transform: scaleY(1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .thread-bar { animation: none; } }
   h1 {
     font-size: clamp(30px, 7vw, 42px);
     line-height: 1.08;
@@ -310,7 +323,22 @@
   </div>
 
   <section class="hero">
-    <div class="orb-wrap"><canvas id="orb"></canvas></div>
+    <div class="orb-wrap" aria-hidden="true">
+      <svg class="thread" viewBox="0 0 168 168" role="presentation">
+        <line x1="4" y1="84" x2="34" y2="84" class="thread-side" />
+        <line x1="134" y1="84" x2="164" y2="84" class="thread-side" />
+        <rect class="thread-bar" x="46"  y="62" width="8" height="44" rx="4" />
+        <rect class="thread-bar" x="63"  y="48" width="8" height="72" rx="4" />
+        <rect class="thread-bar" x="80"  y="38" width="8" height="92" rx="4" />
+        <rect class="thread-bar" x="97"  y="48" width="8" height="72" rx="4" />
+        <rect class="thread-bar" x="114" y="62" width="8" height="44" rx="4" />
+        <rect class="thread-cap" x="46"  y="62" width="8" height="10" rx="4" />
+        <rect class="thread-cap" x="63"  y="48" width="8" height="13" rx="4" />
+        <rect class="thread-cap" x="80"  y="38" width="8" height="16" rx="4" />
+        <rect class="thread-cap" x="97"  y="48" width="8" height="13" rx="4" />
+        <rect class="thread-cap" x="114" y="62" width="8" height="10" rx="4" />
+      </svg>
+    </div>
     <h1>Speak English, out loud.</h1>
     <p class="tagline">A calm, local-only voice companion for Android. It keeps you talking, then shows you exactly what to polish.</p>
 
@@ -439,94 +467,7 @@
     })
     .catch(function () {});
 
-  // ---- single morphing thread: the same visual the app ships ----
-  var canvas = document.getElementById('orb');
-  var ctx = canvas.getContext('2d');
-  var anim = { t: Math.random() * 20, level: 0.06, target: 0.06 };
-
-  function resize() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var box = canvas.parentElement.getBoundingClientRect();
-    canvas.width = Math.round(box.width * dpr);
-    canvas.height = Math.round(box.height * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  resize();
-  window.addEventListener('resize', resize);
-
-  function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
-  function lerp(a, b, t) { return a + (b - a) * t; }
-
-  function capsule(x, y, w, h, fill) {
-    var r = w / 2;
-    ctx.beginPath();
-    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); }
-    else {
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
-    }
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-
-  function draw() {
-    var w = canvas.parentElement.clientWidth;
-    var h = canvas.parentElement.clientHeight;
-    if (!w || !h) { requestAnimationFrame(draw); return; }
-    var pal = ACCENTS[accent] || ACCENTS.yellow;
-    var isLight = theme === 'paper';
-
-    anim.level = lerp(anim.level, anim.target, 0.06);
-    anim.t += 0.016;
-    ctx.clearRect(0, 0, w, h);
-
-    var cx = w / 2, cy = h / 2;
-    var barW = 8, gap = 9;
-    var weights = [0.45, 0.78, 1.0, 0.78, 0.45];
-    var maxH = Math.min(h * 0.62, 68);
-    var minH = 14;
-    var totalW = weights.length * barW + (weights.length - 1) * gap;
-    var left = cx - totalW / 2;
-    var body = isLight ? [23, 23, 25] : [244, 244, 246];
-
-    // flanking threads
-    var sideW = Math.min(58, (w - totalW) / 2 - 12);
-    if (sideW > 8) {
-      for (var s = 0; s < 2; s++) {
-        var grad = ctx.createLinearGradient(s === 0 ? left - 14 - sideW : left + totalW + 14, 0,
-                                            s === 0 ? left - 14 : left + totalW + 14 + sideW, 0);
-        grad.addColorStop(s === 0 ? 0 : 1, rgba(body, 0));
-        grad.addColorStop(s === 0 ? 1 : 0, rgba(body, 0.5));
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        var yLine = cy;
-        if (s === 0) { ctx.moveTo(left - 14 - sideW, yLine); ctx.lineTo(left - 14, yLine); }
-        else { ctx.moveTo(left + totalW + 14, yLine); ctx.lineTo(left + totalW + 14 + sideW, yLine); }
-        ctx.stroke();
-      }
-    }
-
-    for (var i = 0; i < weights.length; i++) {
-      var breathe = 0.5 + 0.5 * Math.sin(anim.t * 2.1 + i * 0.7);
-      var energy = Math.min(1, anim.level * 2.2 + 0.16 * breathe);
-      var bh = minH + (maxH - minH) * weights[i] * energy;
-      var x = left + i * (barW + gap);
-      var y = cy - bh / 2;
-      capsule(x, y, barW, bh, rgba(body, 0.92));
-      var capH = Math.max(3, bh * 0.18);
-      capsule(x, y, barW, capH, rgba(pal.mid, 0.95));
-    }
-
-    requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
-
-  setInterval(function () { anim.target = 0.10 + Math.random() * 0.22; }, 2600);
+  // the hero thread is static SVG: no canvas, no orb
 </script>
 </body>
 </html>
