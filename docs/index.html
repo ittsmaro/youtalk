@@ -338,7 +338,7 @@
       <div class="rows">
         <div class="row"><span class="k">Placement</span><span class="v">A 3–4 minute conversation that sets your speaking level and ideas depth.<small>Two minutes in, it already knows how fast to talk to you.</small></span></div>
         <div class="row"><span class="k">Free Talk</span><span class="v">A relaxed chat that keeps you speaking at least 70% of the time.<small>Short turns, natural follow-ups, no lecturing.</small></span></div>
-        <div class="row"><span class="k">4-3-2</span><span class="v">Four minutes, then three, then two — same topic, smoother each round.<small>A timer arc around the orb, tabular digits that never jitter.</small></span></div>
+        <div class="row"><span class="k">4-3-2</span><span class="v">Four minutes, then three, then two — same topic, smoother each round.<small>A horizontal progress bar, tabular digits that never jitter.</small></span></div>
         <div class="row"><span class="k">Deep Topic</span><span class="v">Reasons, trade-offs and one gentle counter-argument.<small>Depth calibrated to your level, not to the topic's.</small></span></div>
         <div class="row"><span class="k">Debrief</span><span class="v">Three to five moments worth polishing, a few vocabulary upgrades, and one prompt for next time.<small>No scores, no XP, no filler praise.</small></span></div>
       </div>
@@ -439,10 +439,10 @@
     })
     .catch(function () {});
 
-  // ---- fluid orb: same layered maths as the app ----
+  // ---- single morphing thread: the same visual the app ships ----
   var canvas = document.getElementById('orb');
   var ctx = canvas.getContext('2d');
-  var anim = { t: Math.random() * 20, energy: 0.22, scale: 1, level: 0.06, target: 0.06 };
+  var anim = { t: Math.random() * 20, level: 0.06, target: 0.06 };
 
   function resize() {
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -457,20 +457,20 @@
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
   function lerp(a, b, t) { return a + (b - a) * t; }
 
-  function organic(cx, cy, baseR, amp, t, phase) {
-    var steps = 84;
+  function capsule(x, y, w, h, fill) {
+    var r = w / 2;
     ctx.beginPath();
-    for (var i = 0; i <= steps; i++) {
-      var ang = (i / steps) * Math.PI * 2;
-      var h1 = Math.sin(3 * ang + t + phase) * 0.55;
-      var h2 = Math.sin(5 * ang - t * 1.3 + phase * 0.7) * 0.30;
-      var h3 = Math.cos(2 * ang + t * 0.8) * 0.15;
-      var r = baseR + (h1 + h2 + h3) * amp;
-      var x = cx + Math.cos(ang) * r;
-      var y = cy + Math.sin(ang) * r;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    if (ctx.roundRect) { ctx.roundRect(x, y, w, h, r); }
+    else {
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
     }
-    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
   }
 
   function draw() {
@@ -481,61 +481,52 @@
     var isLight = theme === 'paper';
 
     anim.level = lerp(anim.level, anim.target, 0.06);
-    anim.energy = lerp(anim.energy, 0.20 + anim.level * 0.55 + 0.05 * Math.sin(anim.t * 1.4), 0.06);
-    anim.scale = lerp(anim.scale, 1 + 0.035 * Math.sin(anim.t * 1.1) + anim.level * 0.06, 0.06);
     anim.t += 0.016;
-
-    var cx = w / 2, cy = h / 2;
-    var minSide = Math.min(w, h);
-    var baseR = minSide * 0.275 * anim.scale;
     ctx.clearRect(0, 0, w, h);
 
-    var bloomR = minSide * 0.495;
-    var bloom = ctx.createRadialGradient(cx, cy, baseR * 0.15, cx, cy, bloomR);
-    bloom.addColorStop(0.0, rgba(pal.halo, isLight ? 0.30 : 0.34));
-    bloom.addColorStop(0.42, rgba(pal.edge, isLight ? 0.11 : 0.15));
-    bloom.addColorStop(0.76, rgba(pal.edge, 0.03));
-    bloom.addColorStop(1.0, rgba(pal.edge, 0));
-    ctx.fillStyle = bloom;
-    ctx.beginPath(); ctx.arc(cx, cy, bloomR, 0, Math.PI * 2); ctx.fill();
+    var cx = w / 2, cy = h / 2;
+    var barW = 8, gap = 9;
+    var weights = [0.45, 0.78, 1.0, 0.78, 0.45];
+    var maxH = Math.min(h * 0.62, 68);
+    var minH = 14;
+    var totalW = weights.length * barW + (weights.length - 1) * gap;
+    var left = cx - totalW / 2;
+    var body = isLight ? [23, 23, 25] : [244, 244, 246];
 
-    var blobAmp = 2.6 + anim.energy * (minSide * 0.052);
-    organic(cx, cy, baseR * 1.18, blobAmp * 1.15, anim.t * 0.9, 0.6);
-    var b1 = ctx.createRadialGradient(cx + 6, cy + 8, baseR * 0.2, cx, cy, baseR * 1.38);
-    b1.addColorStop(0, rgba(pal.mid, 0.22));
-    b1.addColorStop(0.65, rgba(pal.edge, 0.14));
-    b1.addColorStop(1, rgba(pal.edge, 0));
-    ctx.fillStyle = b1; ctx.fill();
+    // flanking threads
+    var sideW = Math.min(58, (w - totalW) / 2 - 12);
+    if (sideW > 8) {
+      for (var s = 0; s < 2; s++) {
+        var grad = ctx.createLinearGradient(s === 0 ? left - 14 - sideW : left + totalW + 14, 0,
+                                            s === 0 ? left - 14 : left + totalW + 14 + sideW, 0);
+        grad.addColorStop(s === 0 ? 0 : 1, rgba(body, 0));
+        grad.addColorStop(s === 0 ? 1 : 0, rgba(body, 0.5));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        var yLine = cy;
+        if (s === 0) { ctx.moveTo(left - 14 - sideW, yLine); ctx.lineTo(left - 14, yLine); }
+        else { ctx.moveTo(left + totalW + 14, yLine); ctx.lineTo(left + totalW + 14 + sideW, yLine); }
+        ctx.stroke();
+      }
+    }
 
-    organic(cx, cy, baseR * 1.07, blobAmp * 0.88, -anim.t * 1.15, 2.1);
-    var b2 = ctx.createRadialGradient(cx - 5, cy - 6, baseR * 0.2, cx, cy, baseR * 1.24);
-    b2.addColorStop(0, rgba(pal.hi, 0.24));
-    b2.addColorStop(0.58, rgba(pal.mid, 0.22));
-    b2.addColorStop(1, rgba(pal.edge, 0));
-    ctx.fillStyle = b2; ctx.fill();
-
-    var prog = (anim.t * 0.30) % 1;
-    organic(cx, cy, baseR * (1.06 + prog * 0.42), blobAmp * 0.55, anim.t * 1.3, 0);
-    ctx.strokeStyle = rgba(pal.mid, (1 - prog) * 0.26);
-    ctx.lineWidth = 1.6 * (1 - prog * 0.4);
-    ctx.stroke();
-
-    organic(cx, cy, baseR, 1.1 + anim.energy * (minSide * 0.022), anim.t * 1.15, 0.2);
-    var core = ctx.createRadialGradient(cx - baseR * 0.30, cy - baseR * 0.32, baseR * 0.06, cx, cy, baseR * 1.12);
-    core.addColorStop(0.0, rgba(pal.hi, 1));
-    core.addColorStop(0.42, rgba(pal.mid, 1));
-    core.addColorStop(1.0, rgba(pal.edge, 1));
-    ctx.fillStyle = core; ctx.fill();
+    for (var i = 0; i < weights.length; i++) {
+      var breathe = 0.5 + 0.5 * Math.sin(anim.t * 2.1 + i * 0.7);
+      var energy = Math.min(1, anim.level * 2.2 + 0.16 * breathe);
+      var bh = minH + (maxH - minH) * weights[i] * energy;
+      var x = left + i * (barW + gap);
+      var y = cy - bh / 2;
+      capsule(x, y, barW, bh, rgba(body, 0.92));
+      var capH = Math.max(3, bh * 0.18);
+      capsule(x, y, barW, capH, rgba(pal.mid, 0.95));
+    }
 
     requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
 
-  // gentle breathing: the orb "listens" a little, then settles
-  setInterval(function () {
-    anim.target = 0.10 + Math.random() * 0.22;
-  }, 2600);
-})();
+  setInterval(function () { anim.target = 0.10 + Math.random() * 0.22; }, 2600);
 </script>
 </body>
 </html>
