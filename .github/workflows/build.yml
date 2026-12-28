@@ -112,19 +112,16 @@ jobs:
           set -e
           TAG="v1.0.6"
           NOTES=$(cat <<'NOTES_EOF'
-          YouTalk v1.0.5 — rebuilt on the new visual system.
+          YouTalk v1.0.6 — engine fixes from real-device testing on Android 10.
 
-          - Typography: Inter (SIL OFL 1.1) replaces IBM Plex Sans, with the exact type token set.
-          - Colour: the fixed surface and accent matrix for Dark and Warm Paper, with per-theme accent ink.
-          - The Single Morphing Thread replaces the circular orb, and a horizontal 4/3/2 progress bar replaces the ring.
-          - Settings is a full-page destination; the bottom sheet is gone.
-          - API Setup is locked to Dark + Solar Yellow as specified.
-          - Deterministic back and exit behaviour on every screen.
-          - 45 s evaluation budget for audio plus transcript, 30 s for the transcript-only fallback.
-          - Audio: VOICE_COMMUNICATION capture, explicit speaker routing, stable level on Android 10.
-          - Accent halo under primary buttons, a neutral "Pick for me" chip, and a semantic live status dot (green / amber / red).
+          - Bluetooth and wired headsets now work: the route is decided from the connected devices (wired > Bluetooth > speaker), SCO is started explicitly on Android 8-10, and a headset never leaves the loudspeaker on.
+          - Audio no longer cuts out: 400 ms jitter buffer, the priming frames are kept instead of dropped, WRITE_BLOCKING on a dedicated thread, a 1.25x output gain with safe clamping, and underrun counting.
+          - The visualizer follows real speech: levels come from the samples actually played, mapped from dBFS (-52 to -10 dB), and rest at the minimum height in silence. No synthetic motion.
+          - Evaluation: HTTP status is checked before any parsing, so a 503 reports "Waiting for response" instead of "Parsing JSON". Every attempt is recorded separately, 503/429 retry with backoff and Retry-After, 4xx never retries, and an optional fallback model is tried once.
+          - Debrief sends the transcript by default; audio is opt-in in Settings.
+          - New in Settings: evaluation model fields, "Fetch available models", "Test model" with the literal HTTP code and latency, and a live diagnostics overlay for Live Room and Placement.
 
-          Signed with the same persistent release key as v1.0.4, so it installs over the previous version.
+          Signed with the same persistent release key as v1.0.4 and v1.0.5, so it installs over the previous version.
           NOTES_EOF
           )
           if gh release view "$TAG" > /dev/null 2>&1; then
