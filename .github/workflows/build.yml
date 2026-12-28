@@ -111,7 +111,22 @@ jobs:
         run: |
           set -e
           TAG="v1.0.5"
-          NOTES="YouTalk v1.0.5 — rebuilt on the new visual system: Inter typography, the exact colour and radius token matrix, the Single Morphing Thread replacing the circular orb, a horizontal 4/3/2 progress bar instead of the ring, a full-page Settings screen, deterministic back behaviour, 45 s / 30 s evaluation budgets and stable audio routing. Signed with the same persistent release key as v1.0.4."App not installed\". Also carries the v1.0.3 work: the AI speaks first right after setupComplete in all four modes, live state captions under the orb, a Debrief that can no longer hang (20 s budget with real call cancellation, transcript-only retry, diagnostic card) and no clipped status text, the soft borderless luminous orb, the Home/Settings polish, and the under-5-second session guard."
+          NOTES=$(cat <<'NOTES_EOF'
+          YouTalk v1.0.5 — rebuilt on the new visual system.
+
+          - Typography: Inter (SIL OFL 1.1) replaces IBM Plex Sans, with the exact type token set.
+          - Colour: the fixed surface and accent matrix for Dark and Warm Paper, with per-theme accent ink.
+          - The Single Morphing Thread replaces the circular orb, and a horizontal 4/3/2 progress bar replaces the ring.
+          - Settings is a full-page destination; the bottom sheet is gone.
+          - API Setup is locked to Dark + Solar Yellow as specified.
+          - Deterministic back and exit behaviour on every screen.
+          - 45 s evaluation budget for audio plus transcript, 30 s for the transcript-only fallback.
+          - Audio: VOICE_COMMUNICATION capture, explicit speaker routing, stable level on Android 10.
+          - Accent halo under primary buttons, a neutral "Pick for me" chip, and a semantic live status dot (green / amber / red).
+
+          Signed with the same persistent release key as v1.0.4, so it installs over the previous version.
+          NOTES_EOF
+          )
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" YouTalk-release.apk YouTalk-debug.apk --clobber
           else
