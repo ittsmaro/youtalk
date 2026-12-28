@@ -45,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,6 +101,11 @@ class LiveRoomViewModel(
 ) : ViewModel() {
 
     private val controller = LiveSessionController(appContext, container.liveClient, viewModelScope)
+
+    /** Routing state for the diagnostics overlay. */
+    val routeState = controller.routeState
+    val playbackBufferedMs: Int get() = controller.playbackBufferedMs()
+    val playbackUnderruns: Int get() = controller.playbackUnderruns()
     private val drillTimer = DrillTimer(GeminiConfig.DRILL_ROUND_MS)
 
     var status by mutableStateOf(LiveStatus.IDLE)
@@ -338,7 +344,8 @@ fun LiveRoomScreen(
     onFinished: (Long) -> Unit,
     onAbort: () -> Unit,
     onPracticeAgain: () -> Unit = {},
-    preview: Boolean = false
+    preview: Boolean = false,
+    showDiagnostics: Boolean = false
 ) {
     val colors = LocalYouTalkColors.current
     val context = LocalContext.current
@@ -546,6 +553,23 @@ fun LiveRoomScreen(
                     color = if (viewModel.transcriptVisible) colors.accentOnLight else colors.textSecondary
                 )
             }
+        }
+
+        if (showDiagnostics) {
+            com.youtalk.app.ui.components.DiagnosticsOverlay(
+                router = viewModel.routeState.collectAsState().value,
+                micLevel = viewModel.micLevel.collectAsState().value,
+                aiLevel = viewModel.playbackLevel.collectAsState().value,
+                socketState = viewModel.status.name,
+                closeCode = 0,
+                bufferedMs = viewModel.playbackBufferedMs,
+                underruns = viewModel.playbackUnderruns,
+                micFramesSent = 0,
+                lastEval = container.debriefClient.lastEval,
+                muted = viewModel.muted,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(10.dp))
         }
 
         // active resolved topic, muted

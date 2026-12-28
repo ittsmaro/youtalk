@@ -44,6 +44,10 @@ class LiveSessionController(
     /** Live routing state for the diagnostics overlay. */
     val routeState = router.state
 
+    /** Playback health for the diagnostics overlay. */
+    fun playbackBufferedMs(): Int = playback?.bufferedMs() ?: 0
+    fun playbackUnderruns(): Int = playback?.underruns() ?: 0
+
     private var pumpJob: Job? = null
     private var eventJob: Job? = null
     private var audioReady = false

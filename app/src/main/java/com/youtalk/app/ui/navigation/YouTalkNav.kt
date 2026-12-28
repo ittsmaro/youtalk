@@ -151,6 +151,7 @@ fun YouTalkNav(container: AppContainer, prefs: AppPrefs) {
                 container = container,
                 mode = mode,
                 preview = com.youtalk.app.DemoRoute.screen == "live",
+                showDiagnostics = prefs.showLiveDiagnostics,
                 onFinished = { id -> navController.navigate(Routes.debrief(id)) },
                 onAbort = { navController.popBackStack() },
                 onPracticeAgain = {
