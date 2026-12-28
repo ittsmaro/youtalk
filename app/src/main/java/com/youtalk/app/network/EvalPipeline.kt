@@ -149,7 +149,7 @@ class EvalRunner(
                 if (!fallbackTried && EvalPolicy.nextModelAfterRetries(fallbackModel) != null) {
                     fallbackTried = true
                     model = EvalPolicy.nextModelAfterRetries(fallbackModel)!!
-                    onRetryNotice("Trying fallback model $model")
+                    onRetryNotice("Network problem on $primaryModel — trying $model")
                     continue
                 }
                 return EvalResult(
@@ -182,7 +182,10 @@ class EvalRunner(
                     sleep(wait)
                     continue
                 }
-                if (!fallbackTried && EvalPolicy.nextModelAfterRetries(fallbackModel) != null) {
+                // A fallback model is only for a busy server, never for a wrong request.
+                if (EvalPolicy.isRetryable(http.code) && !fallbackTried &&
+                    EvalPolicy.nextModelAfterRetries(fallbackModel) != null
+                ) {
                     fallbackTried = true
                     model = EvalPolicy.nextModelAfterRetries(fallbackModel)!!
                     onRetryNotice("HTTP ${http.code} on $primaryModel — trying $model")

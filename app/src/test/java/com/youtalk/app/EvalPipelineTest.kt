@@ -60,10 +60,12 @@ class EvalPipelineTest {
         )
         val result = runner.run("{}", "audio+transcript", fallbackModel = null)
         assertTrue(result.failed)
-        assertEquals(2, result.attempts.size)
+        // one 503 plus two retries that each timed out: three attempts, none merged
+        assertEquals(3, result.attempts.size)
         val text = result.diagnosticText("1.0.6", 29, null)
         assertTrue(text.contains("Attempt #1"))
         assertTrue(text.contains("Attempt #2"))
+        assertTrue(text.contains("Attempt #3"))
         assertTrue(text.contains("http: 503"))
         assertTrue(text.contains("SocketTimeoutException"))
         assertTrue("the diagnostic must print the literal eval model", text.contains("gemini-3.8-flash"))
