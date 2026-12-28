@@ -84,7 +84,8 @@ data class DebriefFailure(
     val stage: DebriefStage,
     val httpCode: Int = 0,
     val httpBody: String = "",
-    val exception: String = ""
+    val exception: String = "",
+    val diagnostic: String = ""
 ) {
     fun headline(): String = when {
         httpCode != 0 -> "${stage.label} · HTTP $httpCode"
@@ -98,6 +99,7 @@ data class DebriefFailure(
         if (httpCode != 0) appendLine("HTTP: $httpCode")
         if (httpBody.isNotBlank()) appendLine("Body: $httpBody")
         if (exception.isNotBlank()) appendLine("Exception: $exception")
+        if (diagnostic.isNotBlank()) { appendLine(); append(diagnostic) }
     }
 }
 
@@ -270,21 +272,35 @@ class DebriefViewModel(
                 }
             }
             ticker.cancel()
-            stage = DebriefStage.PARSING
             val report = outcome?.getOrNull()
             if (report == null) {
+                // The stage comes from the evaluator's own record: a 503 stops at
+                // "Waiting for response" and never claims to be parsing.
                 val client = container.debriefClient
+                val eval = client.lastEval
+                stage = when (eval?.stage) {
+                    com.youtalk.app.network.EvalStage.PREPARING -> DebriefStage.REQUEST
+                    com.youtalk.app.network.EvalStage.SENDING -> DebriefStage.REQUEST
+                    com.youtalk.app.network.EvalStage.WAITING -> DebriefStage.WAITING
+                    com.youtalk.app.network.EvalStage.READING -> DebriefStage.READING
+                    com.youtalk.app.network.EvalStage.PARSING -> DebriefStage.PARSING
+                    null -> if (outcome == null) DebriefStage.WAITING else DebriefStage.READING
+                }
                 val exception = when {
-                    outcome == null -> "Timed out after 20 s"
-                    outcome.exceptionOrNull() != null ->
-                        "${outcome.exceptionOrNull()?.javaClass?.simpleName}: ${outcome.exceptionOrNull()?.message}"
+                    outcome == null -> "Timed out waiting for Gemini"
+                    eval != null -> eval.status
                     else -> client.lastError
                 }
                 failure = DebriefFailure(
                     stage = stage,
-                    httpCode = client.lastHttpCode,
-                    httpBody = Redactor.redact(client.lastHttpBody, key).orEmpty(),
-                    exception = exception.orEmpty()
+                    httpCode = eval?.attempts?.lastOrNull()?.httpCode ?: 0,
+                    httpBody = Redactor.redact(eval?.attempts?.lastOrNull()?.bodySnippet.orEmpty(), key).orEmpty(),
+                    exception = exception.orEmpty(),
+                    diagnostic = eval?.diagnosticText(
+                        versionName = com.youtalk.app.BuildConfig.VERSION_NAME,
+                        sdkInt = android.os.Build.VERSION.SDK_INT,
+                        fallbackModel = client.fallbackModel
+                    ).orEmpty()
                 )
                 runCatching { current.audioFile?.delete() }
                 loading = false
@@ -360,14 +376,19 @@ class DebriefViewModel(
             val report = outcome?.getOrNull()
             if (report == null) {
                 val client = container.debriefClient
+                val eval = client.lastEval
                 failure = DebriefFailure(
-                    stage = DebriefStage.REQUEST,
-                    httpCode = client.lastHttpCode,
-                    httpBody = Redactor.redact(client.lastHttpBody, key).orEmpty(),
-                    exception = when {
-                        outcome == null -> "Timed out after 20 s"
-                        else -> client.lastError
-                    }
+                    stage = DebriefStage.READING,
+                    httpCode = eval?.attempts?.lastOrNull()?.httpCode ?: 0,
+                    httpBody = Redactor.redact(
+                        eval?.attempts?.lastOrNull()?.bodySnippet.orEmpty(), key
+                    ).orEmpty(),
+                    exception = eval?.status ?: "No response from Gemini",
+                    diagnostic = eval?.diagnosticText(
+                        versionName = com.youtalk.app.BuildConfig.VERSION_NAME,
+                        sdkInt = android.os.Build.VERSION.SDK_INT,
+                        fallbackModel = client.fallbackModel
+                    ).orEmpty()
                 )
                 loading = false
                 return@launch

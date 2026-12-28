@@ -61,7 +61,11 @@ class OkHttpEngine(
                     response.use { r ->
                         if (continuation.isActive) {
                             continuation.resume(
-                                HttpResponse(r.code, r.body?.string().orEmpty())
+                                HttpResponse(
+                                    r.code,
+                                    r.body?.string().orEmpty(),
+                                    r.header("Retry-After")?.trim()?.toIntOrNull()
+                                )
                             )
                         }
                     }
@@ -80,6 +84,60 @@ class GeminiDebriefClient(
     private val maxInlineAudioBytes: Int = 1_500_000
 ) {
 
+    /** Last evaluation, attempt by attempt, for the error card and the diagnostics overlay. */
+    @Volatile
+    var lastEval: EvalResult? = null
+        private set
+
+    @Volatile
+    var retryNotice: String = ""
+        private set
+
+    /** Settings-driven: transcript only by default, audio included only when the user asks. */
+    @Volatile
+    var includeAudio: Boolean = false
+
+    /** Optional fallback model, set from Settings. */
+    @Volatile
+    var fallbackModel: String? = null
+
+    /** Primary model override from Settings; null keeps the literal in GeminiConfig. */
+    @Volatile
+    var primaryModelOverride: String? = null
+
+    private suspend fun evaluate(
+        apiKey: String,
+        systemPrompt: String,
+        userText: String,
+        audioFile: File?,
+        mode: String
+    ): String? {
+        val useAudio = includeAudio && audioFile != null
+        val body = buildRequestBody(systemPrompt, userText, if (useAudio) audioFile else null)
+        val modeLabel = if (useAudio) "audio+transcript" else "transcript-only"
+        val runner = EvalRunner(
+            post = { model, payload ->
+                val url = "${GeminiConfig.REST_BASE}/models/$model:generateContent?key=$apiKey"
+                val response = engine.post(url, payload)
+                EvalHttp(response.code, response.body, response.retryAfterSec)
+            },
+            onStage = { lastStage = it.label },
+            onRetryNotice = { retryNotice = it }
+        )
+        val result = runner.run(
+            payload = body ?: "",
+            mode = modeLabel,
+            primaryModel = primaryModelOverride?.trim()?.takeIf { it.isNotBlank() }
+                ?: GeminiConfig.EVAL_MODEL_ID,
+            fallbackModel = fallbackModel
+        )
+        lastEval = result
+        lastHttpCode = result.attempts.lastOrNull()?.httpCode ?: 0
+        lastHttpBody = result.attempts.lastOrNull()?.bodySnippet.orEmpty()
+        lastError = if (result.failed) result.status else ""
+        return result.body
+    }
+
     suspend fun placement(
         apiKey: String,
         profile: Prompts.Profile,
@@ -89,14 +147,12 @@ class GeminiDebriefClient(
         val userText = buildString {
             appendLine("Placement conversation transcript (model speech included for context):")
             appendLine(transcript.ifBlank { "(no transcript available)" })
-            appendLine("Assess the learner from the attached audio of their own speech.")
+            if (includeAudio && audioFile != null) {
+                appendLine("Assess the learner from the attached audio of their own speech.")
+            }
         }
-        var raw = call(apiKey, Prompts.PLACEMENT_SYSTEM, userText, audioFile)
-        if (raw == null && audioFile != null) {
-            // Retry once without the audio part: some projects reject inline audio.
-            raw = call(apiKey, Prompts.PLACEMENT_SYSTEM, userText, null)
-        }
-        raw?.let { StructuredParser.parsePlacement(it) }
+        evaluate(apiKey, Prompts.PLACEMENT_SYSTEM, userText, audioFile, "placement")
+            ?.let { StructuredParser.parsePlacement(it) }
     }
 
     suspend fun debrief(
@@ -109,12 +165,8 @@ class GeminiDebriefClient(
         transcript: String
     ): DebriefReport? = withContext(Dispatchers.IO) {
         val userText = Prompts.debriefUser(mode, topic, durationSeconds, transcript)
-        var raw = call(apiKey, Prompts.debriefSystem(profile), userText, audioFile)
-        if (raw == null && audioFile != null) {
-            // Audio part rejected or unreadable: retry once from the transcript alone.
-            raw = call(apiKey, Prompts.debriefSystem(profile), userText, null)
-        }
-        raw?.let { StructuredParser.parseDebrief(it) }
+        evaluate(apiKey, Prompts.debriefSystem(profile), userText, audioFile, "debrief")
+            ?.let { StructuredParser.parseDebrief(it) }
     }
 
     /** Last HTTP status/body seen, for the in-app diagnostic card. */

@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
-data class HttpResponse(val code: Int, val body: String)
+data class HttpResponse(val code: Int, val body: String, val retryAfterSec: Int? = null)
 
 /** Indirection so key validation can be unit-tested without a network. */
 interface HttpTransport {
