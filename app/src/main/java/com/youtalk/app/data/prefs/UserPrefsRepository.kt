@@ -31,7 +31,13 @@ data class AppPrefs(
     val placementCompleted: Boolean = false,
     val speakingLevel: String = "",
     val ideasDepth: String = "",
-    val primaryFocus: String = ""
+    val primaryFocus: String = "",
+    val includeAudioInEval: Boolean = false,
+    val evalPrimaryModel: String = "",
+    val evalFallbackModel: String = "",
+    val showLiveDiagnostics: Boolean = false,
+    val audioRouteMode: String = "CALL_SCO",
+    val outputGain: Float = 1.25f
 ) {
     val levelLabel: String
         get() = if (speakingLevel.isBlank() && ideasDepth.isBlank()) "Unrated" else "$speakingLevel · $ideasDepth"
@@ -51,6 +57,12 @@ class UserPrefsRepository(private val dataStore: DataStore<Preferences>) {
         val speakingLevel = stringPreferencesKey("speaking_level")
         val ideasDepth = stringPreferencesKey("ideas_depth")
         val primaryFocus = stringPreferencesKey("primary_focus")
+        val includeAudioInEval = booleanPreferencesKey("include_audio_in_eval")
+        val evalPrimaryModel = stringPreferencesKey("eval_primary_model")
+        val evalFallbackModel = stringPreferencesKey("eval_fallback_model")
+        val showLiveDiagnostics = booleanPreferencesKey("show_live_diagnostics")
+        val audioRouteMode = stringPreferencesKey("audio_route_mode")
+        val outputGain = stringPreferencesKey("output_gain")
     }
 
     val prefs: Flow<AppPrefs> = dataStore.data
@@ -69,7 +81,13 @@ class UserPrefsRepository(private val dataStore: DataStore<Preferences>) {
                 placementCompleted = stored[Keys.placementCompleted] ?: false,
                 speakingLevel = stored[Keys.speakingLevel].orEmpty(),
                 ideasDepth = stored[Keys.ideasDepth].orEmpty(),
-                primaryFocus = stored[Keys.primaryFocus].orEmpty()
+                primaryFocus = stored[Keys.primaryFocus].orEmpty(),
+                includeAudioInEval = stored[Keys.includeAudioInEval] ?: false,
+                evalPrimaryModel = stored[Keys.evalPrimaryModel].orEmpty(),
+                evalFallbackModel = stored[Keys.evalFallbackModel].orEmpty(),
+                showLiveDiagnostics = stored[Keys.showLiveDiagnostics] ?: false,
+                audioRouteMode = stored[Keys.audioRouteMode]?.takeIf { it.isNotBlank() } ?: "CALL_SCO",
+                outputGain = stored[Keys.outputGain]?.toFloatOrNull() ?: 1.25f
             )
         }
 
@@ -113,6 +131,24 @@ class UserPrefsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setLanguageCode(code: String) = dataStore.edit { it[Keys.languageCode] = code.trim() }
 
     suspend fun setShowTranscriptDefault(show: Boolean) = dataStore.edit { it[Keys.showTranscript] = show }
+
+    suspend fun setIncludeAudioInEval(include: Boolean) =
+        dataStore.edit { it[Keys.includeAudioInEval] = include }
+
+    suspend fun setEvalPrimaryModel(model: String) =
+        dataStore.edit { it[Keys.evalPrimaryModel] = model.trim() }
+
+    suspend fun setEvalFallbackModel(model: String) =
+        dataStore.edit { it[Keys.evalFallbackModel] = model.trim() }
+
+    suspend fun setShowLiveDiagnostics(show: Boolean) =
+        dataStore.edit { it[Keys.showLiveDiagnostics] = show }
+
+    suspend fun setAudioRouteMode(mode: String) =
+        dataStore.edit { it[Keys.audioRouteMode] = mode }
+
+    suspend fun setOutputGain(gain: Float) =
+        dataStore.edit { it[Keys.outputGain] = gain.coerceIn(1.0f, 2.5f).toString() }
 
     suspend fun savePlacement(result: PlacementResult) {
         dataStore.edit { stored ->

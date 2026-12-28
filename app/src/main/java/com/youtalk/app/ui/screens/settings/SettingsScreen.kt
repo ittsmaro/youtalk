@@ -98,6 +98,12 @@ fun SettingsScreen(
     var keyError by remember { mutableStateOf<String?>(null) }
     var keyBusy by remember { mutableStateOf(false) }
     var voiceDraft by remember { mutableStateOf(prefs.voice) }
+    var primaryModelDraft by remember { mutableStateOf(prefs.evalPrimaryModel) }
+    var fallbackModelDraft by remember { mutableStateOf(prefs.evalFallbackModel) }
+    var catalogLine by remember { mutableStateOf("") }
+    var catalogBusy by remember { mutableStateOf(false) }
+    var catalogModels by remember { mutableStateOf<List<String>>(emptyList()) }
+    val catalog = remember { com.youtalk.app.network.ModelCatalog() }
     var clearArmed by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
     var keepApiKey by remember { mutableStateOf(true) }
@@ -400,6 +406,226 @@ fun SettingsScreen(
                 }) {
                     Text("Remove Key", color = colors.danger, style = YouTalkType.secondaryButton)
                 }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- evaluation models: literal ids, fetched list, live test ----
+        SettingsCard {
+            Text(
+                text = "Evaluation Models",
+                style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Primary: ${prefs.evalPrimaryModel.ifBlank { com.youtalk.app.core.config.GeminiConfig.EVAL_MODEL_ID }}",
+                style = YouTalkType.body.copy(fontSize = 11.sp),
+                color = colors.textSecondary
+            )
+            Text(
+                text = "Fallback: ${prefs.evalFallbackModel.ifBlank { "(none)" }}",
+                style = YouTalkType.body.copy(fontSize = 11.sp),
+                color = colors.textSecondary
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = primaryModelDraft,
+                    onValueChange = { primaryModelDraft = it },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
+                    textStyle = YouTalkType.body.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(colors.accent),
+                    decorationBox = { inner ->
+                        Box {
+                            if (primaryModelDraft.isBlank()) {
+                                Text(
+                                    text = "Primary model id",
+                                    style = YouTalkType.body.copy(fontSize = 12.sp),
+                                    color = colors.textSecondary
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+                ElevatedPill(
+                    text = "Save",
+                    filled = primaryModelDraft.trim().isNotEmpty(),
+                    onClick = {
+                        scope.launch { container.prefs.setEvalPrimaryModel(primaryModelDraft.trim()) }
+                    },
+                    modifier = Modifier.width(80.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BasicTextField(
+                    value = fallbackModelDraft,
+                    onValueChange = { fallbackModelDraft = it },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp),
+                    textStyle = YouTalkType.body.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(colors.accent),
+                    decorationBox = { inner ->
+                        Box {
+                            if (fallbackModelDraft.isBlank()) {
+                                Text(
+                                    text = "Fallback model id (optional)",
+                                    style = YouTalkType.body.copy(fontSize = 12.sp),
+                                    color = colors.textSecondary
+                                )
+                            }
+                            inner()
+                        }
+                    }
+                )
+                ElevatedPill(
+                    text = "Save",
+                    filled = fallbackModelDraft.trim().isNotEmpty(),
+                    onClick = {
+                        scope.launch { container.prefs.setEvalFallbackModel(fallbackModelDraft.trim()) }
+                    },
+                    modifier = Modifier.width(80.dp)
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(CircleShape)
+                        .background(colors.pillInactive)
+                        .border(1.dp, colors.hairline, CircleShape)
+                        .clickable {
+                            scope.launch {
+                                catalogBusy = true
+                                val key = container.prefs.apiKey()
+                                catalogLine = if (key == null) "Save an API key first" else {
+                                    val list = catalog.listGenerateContent(key)
+                                    catalogModels = list
+                                    if (list.isEmpty()) "No generateContent models returned"
+                                    else "${list.size} models: ${list.take(6).joinToString(", ")}"
+                                }
+                                catalogBusy = false
+                            }
+                        }
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (catalogBusy) "Fetching…" else "Fetch available models",
+                        style = YouTalkType.body.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.pillInactive)
+                        .border(1.dp, colors.hairline, CircleShape)
+                        .clickable {
+                            scope.launch {
+                                catalogBusy = true
+                                val key = container.prefs.apiKey()
+                                val model = prefs.evalPrimaryModel.ifBlank {
+                                    com.youtalk.app.core.config.GeminiConfig.EVAL_MODEL_ID
+                                }
+                                catalogLine = if (key == null) "Save an API key first"
+                                else catalog.test(key, model).render()
+                                catalogBusy = false
+                            }
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Test model",
+                        style = YouTalkType.body.copy(fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+            if (catalogLine.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = catalogLine,
+                    style = YouTalkType.body.copy(fontSize = 11.sp),
+                    color = colors.textSecondary
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Include audio in Debrief",
+                        style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Uses more data. Off sends the transcript only.",
+                        style = YouTalkType.body.copy(fontSize = 11.sp),
+                        color = colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = prefs.includeAudioInEval,
+                    onCheckedChange = { scope.launch { container.prefs.setIncludeAudioInEval(it) } },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedTrackColor = if (isLight) Color(0xFFD4CEC2) else Color(0x29FFFFFF),
+                        uncheckedThumbColor = if (isLight) Color.White else Color(0xFF8E8E99),
+                        uncheckedBorderColor = Color.Transparent
+                    )
+                )
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        // ---- live diagnostics toggle ----
+        SettingsCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Show Live Diagnostics",
+                        style = YouTalkType.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Overlay on Live Room and Placement: route, FX, signal, last eval.",
+                        style = YouTalkType.body.copy(fontSize = 11.sp),
+                        color = colors.textSecondary
+                    )
+                }
+                Switch(
+                    checked = prefs.showLiveDiagnostics,
+                    onCheckedChange = { scope.launch { container.prefs.setShowLiveDiagnostics(it) } },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = colors.onAccent,
+                        checkedTrackColor = colors.accent,
+                        uncheckedTrackColor = if (isLight) Color(0xFFD4CEC2) else Color(0x29FFFFFF),
+                        uncheckedThumbColor = if (isLight) Color.White else Color(0xFF8E8E99),
+                        uncheckedBorderColor = Color.Transparent
+                    )
+                )
             }
         }
 

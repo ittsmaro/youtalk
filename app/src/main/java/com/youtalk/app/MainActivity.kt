@@ -55,6 +55,12 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !dark
                 }
             }
+            androidx.compose.runtime.LaunchedEffect(resolved.includeAudioInEval, resolved.evalPrimaryModel,
+                resolved.evalFallbackModel, resolved.outputGain) {
+                container.debriefClient.includeAudio = resolved.includeAudioInEval
+                container.debriefClient.primaryModelOverride = resolved.evalPrimaryModel
+                container.debriefClient.fallbackModel = resolved.evalFallbackModel
+            }
             YouTalkTheme(theme = theme, accent = accent) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
