@@ -105,7 +105,7 @@ class AudioCaptureEngine(
             }
             if (read <= 0) continue
             val frame = if (read == buffer.size) buffer.copyOf() else buffer.copyOf(read)
-            val visual = Rms.visualFromPcm16(frame, muted = muted)
+            val visual = Rms.dbfsLevelFromPcm16(frame, muted = muted)
             _level.value = smoother.next(visual)
             if (!muted) onChunk(frame)
         }

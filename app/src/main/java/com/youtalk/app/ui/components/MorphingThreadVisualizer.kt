@@ -112,7 +112,8 @@ fun MorphingThreadVisualizer(
             ThreadState.LISTENING -> {
                 val weights = floatArrayOf(0.45f, 0.78f, 1f, 0.78f, 0.45f)
                 val breathe = 0.42f + 0.10f * (0.5f + 0.5f * sin(t * (2f * PI.toFloat() / 2.2f)))
-                val level = (breathe + smoothed * 0.70f).coerceIn(0.15f, 1f)
+                // real signal only: silence rests at the minimum capsule height
+                val level = smoothed.coerceIn(0f, 1f)
                 drawBars(
                     weights = weights,
                     barWidth = dp(9f) * scale,
@@ -157,7 +158,7 @@ fun MorphingThreadVisualizer(
 
             ThreadState.SPEAKING -> {
                 val weights = floatArrayOf(0.32f, 0.62f, 0.85f, 1f, 0.85f, 0.62f, 0.32f)
-                val level = (0.22f + smoothed * 0.85f).coerceIn(0.12f, 1f)
+                val level = smoothed.coerceIn(0f, 1f)
                 drawBars(
                     weights = weights,
                     barWidth = dp(9f) * scale,

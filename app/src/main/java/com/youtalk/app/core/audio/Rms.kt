@@ -40,6 +40,28 @@ object Rms {
         return (gated * SPEECH_GAIN).pow(CURVE).coerceIn(0f, 1f)
     }
 
+    /**
+     * dBFS mapping used by v1.0.6: -52 dB reads as silence, -10 dB as a full bar.
+     * Silence maps to exactly 0 so the thread rests at its minimum height.
+     */
+    const val DB_FLOOR = -52f
+    const val DB_CEIL = -10f
+
+    fun toDbfs(raw: Float): Float {
+        val rms = raw.coerceIn(0f, 1f)
+        return 20f * kotlin.math.log10(rms.coerceAtLeast(1e-5f))
+    }
+
+    fun fromDbfs(db: Float): Float {
+        if (db <= DB_FLOOR) return 0f
+        if (db >= DB_CEIL) return 1f
+        return (db - DB_FLOOR) / (DB_CEIL - DB_FLOOR)
+    }
+
+    /** Raw PCM16 straight to a 0f..1f bar level through the dBFS curve. */
+    fun dbfsLevelFromPcm16(pcm: ByteArray, length: Int = pcm.size, muted: Boolean = false): Float =
+        if (muted) 0f else fromDbfs(toDbfs(fromPcm16(pcm, length)))
+
     /** Convenience for engines: raw PCM straight to a visual level. */
     fun visualFromPcm16(pcm: ByteArray, length: Int = pcm.size, muted: Boolean = false): Float =
         if (muted) 0f else toVisual(fromPcm16(pcm, length))
@@ -49,8 +71,8 @@ object Rms {
  * Asymmetric smoothing: fast attack so words snap, gentle decay so rings settle.
  */
 class RmsSmoother(
-    private val attack: Float = 0.35f,
-    private val release: Float = 0.10f
+    private val attack: Float = 0.65f,
+    private val release: Float = 0.18f
 ) {
     var value: Float = 0f
         private set

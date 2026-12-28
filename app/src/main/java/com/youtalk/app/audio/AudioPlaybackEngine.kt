@@ -29,12 +29,27 @@ class AudioPlaybackEngine {
     private val _level = MutableStateFlow(0f)
     val level: StateFlow<Float> = _level.asStateFlow()
 
-    private val queue = LinkedBlockingQueue<ByteArray>(4)
+    /** Bounded queue: ~2 s of 24 kHz PCM16, drained by the playback thread only. */
+    private val queue = LinkedBlockingQueue<ByteArray>(64)
     private val primed = AtomicBoolean(false)
     private var primedBytes = 0
 
-    /** ~120 ms of 24 kHz mono PCM16: enough to start smoothly, short enough to stay in sync. */
-    private val prebufferBytes = 24_000 / 1000 * 120 * 2
+    /** 400 ms of 24 kHz mono PCM16 (~19 KB): the jitter buffer that stops the cutting out. */
+    private val prebufferBytes = 24_000 / 1000 * 400 * 2
+
+    /** Software output gain, 1.0x..2.5x, default 1.25x. */
+    private val gain = java.util.concurrent.atomic.AtomicReference(1.25f)
+
+    fun setGain(value: Float) {
+        gain.set(value.coerceIn(1.0f, 2.5f))
+    }
+
+    fun currentGain(): Float = gain.get()
+
+    /** Diagnostics: how much audio is waiting, and how often the track starved. */
+    fun bufferedMs(): Int = (queue.size * 40).coerceAtLeast(0)
+
+    fun underruns(): Int = runCatching { track?.underrunCount ?: 0 }.getOrDefault(0)
 
     /** Gentle software ceiling so the model voice stays level instead of pumping. */
     private fun limit(pcm: ByteArray): ByteArray {
@@ -59,6 +74,22 @@ class AudioPlaybackEngine {
         }
         return out
     }
+    /** Applies the user's output gain with a hard clamp, then the limiter shapes the peaks. */
+    private fun applyGain(pcm: ByteArray): ByteArray {
+        val g = gain.get()
+        if (g == 1.0f) return pcm
+        val out = ByteArray(pcm.size)
+        var i = 0
+        while (i + 1 < pcm.size) {
+            val v = ((pcm[i].toInt() and 0xFF) or (pcm[i + 1].toInt() shl 8)).toShort().toInt()
+            val scaled = (v * g).toInt().coerceIn(-32768, 32767).toShort()
+            out[i] = (scaled.toInt() and 0xFF).toByte()
+            out[i + 1] = ((scaled.toInt() shr 8) and 0xFF).toByte()
+            i += 2
+        }
+        return out
+    }
+
     private val running = AtomicBoolean(false)
     private val smoother = RmsSmoother()
     private var track: AudioTrack? = null
@@ -72,8 +103,8 @@ class AudioPlaybackEngine {
             AudioFormat.ENCODING_PCM_16BIT
         )
         if (minBuffer <= 0) return false
-        // Lean buffer: 2x the minimum keeps underruns away without multi-second latency.
-        val bufferSize = minBuffer * 2
+        // ~1 s ring buffer: large enough that a scheduling hiccup never starves the track.
+        val bufferSize = maxOf(minBuffer * 4, 48_000)
         val audioTrack = try {
             AudioTrack.Builder()
                 .setAudioAttributes(
@@ -112,6 +143,7 @@ class AudioPlaybackEngine {
     }
 
     private fun loop(audioTrack: AudioTrack) {
+        val pending = ArrayList<ByteArray>()
         while (running.get()) {
             val chunk = try {
                 queue.take()
@@ -120,13 +152,25 @@ class AudioPlaybackEngine {
             }
             if (chunk.isEmpty()) continue
             if (!primed.get()) {
+                // Hold the priming chunks instead of dropping them: the first word must survive.
+                pending.add(chunk)
                 primedBytes += chunk.size
                 if (primedBytes < prebufferBytes) continue
                 primed.set(true)
                 runCatching { audioTrack.play() }
+                for (held in pending) {
+                    val shaped = limit(applyGain(held))
+                    runCatching { audioTrack.write(shaped, 0, shaped.size, AudioTrack.WRITE_BLOCKING) }
+                }
+                _level.value = smoother.next(Rms.dbfsLevelFromPcm16(pending.last()))
+                pending.clear()
+                continue
             }
-            runCatching { audioTrack.write(limit(chunk), 0, chunk.size) }
-            _level.value = smoother.next(Rms.visualFromPcm16(chunk))
+            val shaped = limit(applyGain(chunk))
+            runCatching { audioTrack.write(shaped, 0, shaped.size, AudioTrack.WRITE_BLOCKING) }
+            // the level comes from the samples actually handed to the track, so the bars
+            // move in step with what the speaker is playing
+            _level.value = smoother.next(Rms.dbfsLevelFromPcm16(shaped))
         }
     }
 
