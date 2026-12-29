@@ -1,0 +1,13 @@
+YouTalk bundles static Inter font files under the SIL Open Font License, Version 1.1.
+Font Family: Inter (https://rsms.me/inter/)
+License: SIL Open Font License 1.1 (https://scripts.sil.org/OFL)
+
+Static TTF files required in app/src/main/res/font/:
+- inter_regular.ttf (400)
+- inter_medium.ttf (500)
+- inter_semibold.ttf (600)
+- inter_bold.ttf (700)
+- inter_extrabold.ttf (800)
+
+The GitHub Actions workflow (.github/workflows/android-build-audit.yml) automatically downloads
+and installs these exact static Inter TTF files before compiling if they are not already present.

@@ -1,0 +1,76 @@
+name: YouTalk Android Build & Unit Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download static Inter TTF fonts if missing (SIL OFL 1.1)
+        run: |
+          mkdir -p app/src/main/res/font
+          BASE="https://github.com/google/fonts/raw/main/ofl/inter"
+          if [ ! -f app/src/main/res/font/inter_regular.ttf ]; then
+            echo "Fetching static Inter TTFs (400-800)..."
+            curl -sL "https://github.com/rsms/inter/releases/download/v4.0/Inter-4.0.zip" -o /tmp/inter.zip
+            unzip -q -o /tmp/inter.zip -d /tmp/inter_extract
+            cp /tmp/inter_extract/extras/ttf/Inter-Regular.ttf app/src/main/res/font/inter_regular.ttf
+            cp /tmp/inter_extract/extras/ttf/Inter-Medium.ttf app/src/main/res/font/inter_medium.ttf
+            cp /tmp/inter_extract/extras/ttf/Inter-SemiBold.ttf app/src/main/res/font/inter_semibold.ttf
+            cp /tmp/inter_extract/extras/ttf/Inter-Bold.ttf app/src/main/res/font/inter_bold.ttf
+            cp /tmp/inter_extract/extras/ttf/Inter-ExtraBold.ttf app/src/main/res/font/inter_extrabold.ttf
+          fi
+          ls -lh app/src/main/res/font/
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Decode persistent release keystore (if secrets configured)
+        env:
+          KEYSTORE_B64: ${{ secrets.YOUTALK_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > /tmp/youtalk-release.jks
+            echo "YOUTALK_KEYSTORE_PATH=/tmp/youtalk-release.jks" >> $GITHUB_ENV
+          fi
+
+      - name: Run Unit Tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Build Debug & Release APKs
+        env:
+          YOUTALK_KEYSTORE_PASSWORD: ${{ secrets.YOUTALK_KEYSTORE_PASSWORD }}
+          YOUTALK_KEY_ALIAS: ${{ secrets.YOUTALK_KEY_ALIAS }}
+          YOUTALK_KEY_PASSWORD: ${{ secrets.YOUTALK_KEY_PASSWORD }}
+        run: gradle assembleDebug assembleRelease --stacktrace
+
+      - name: Upload Unit Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtalk-unit-test-results
+          path: app/build/test-results/
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtalk-apks
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk

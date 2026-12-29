@@ -1,41 +1,38 @@
-# YouTalk
+# YouTalk (Android — v1.0.0)
 
-A local-only Android English speaking companion powered by the Gemini Live API (`gemini-4-live`, free tier).
+Calm, ultra-lightweight, local-only English speaking companion built with **Kotlin + Jetpack Compose + Material 3**, matching `youtalk_prototype_v2_single_morphing_thread.html`.
 
-- Kotlin, Jetpack Compose (Material 3), single activity, edge-to-edge.
-- IBM Plex Sans bundled offline across the whole app, tabular numerals on every timer.
-- Two surface themes (Dark, Warm Paper) × four accents (Solar Yellow, Teal, Cobalt Blue, Warm Coral), 450 ms colour glide.
-- 60 fps Canvas orb reacting to mic and playback RMS, Android 10-safe (no RenderEffect blur).
-- API key encrypted with Android Keystore AES/GCM. No accounts, no backend, no analytics.
-- Room for local debrief history, DataStore for settings.
+**Created by Maro** · **Typography: Inter (SIL OFL 1.1)**
 
-## Screens
+## Configured Model IDs (Literal Strings)
 
-`API Setup` → `Placement` → `Home` → `Live Room` → `Debrief`, plus a `Settings` bottom sheet.
+- `LIVE_MODEL_ID`: **`gemini-4-live`**
+- `PRIMARY_EVAL_MODEL_ID`: **`gemini-3.8-flash`** (editable in Settings → Evaluation Models via `Fetch available models` / `Test model`)
+- `FALLBACK_EVAL_MODEL_ID`: **`""`** (empty by default; set any verified model from `Fetch available models` in Settings)
 
-## Build
+## Key Architecture Highlights
 
-```bash
-./gradlew testDebugUnitTest
-./gradlew assembleRelease
-# app/build/outputs/apk/release/app-release.apk
-```
+- **Single Morphing Thread (`MorphingThreadVisualizer.kt`)**: Pure Compose `Canvas` (`drawLine`, `drawRoundRect`, `drawCircle`) with zero circular orbs and zero fake animation loops. `Listening` (5 bars) and `Speaking` (7 bars) are driven strictly by real dBFS-mapped RMS from PCM16 audio buffers.
+- **Android 8–10/11 + 12+ Audio Engine (`AudioEngine.kt`, `AudioRouter.kt`)**: Priority routing `Wired/USB > Bluetooth > Speaker`, `ACTION_SCO_AUDIO_STATE_UPDATED` with 4s fallback to `Media / A2DP`, dedicated `Process.THREAD_PRIORITY_AUDIO` playback thread with ~400ms jitter buffer, `AEC = ON`, `NS = ON`, `AGC = OFF`, software output gain `1.0x–2.5x` (default `1.25x`).
+- **Bulletproof Evaluation Pipeline (`EvaluationPipeline.kt`)**: Strict HTTP-before-JSON stage ordering, immutable per-attempt diagnostic log, exponential backoff + fallback model on `503`/`429`, immediate fail on `400`/`401`/`403`/`404`, JSON markdown-fence sanitizer, transcript-only default.
+- **Locked Dark `API Setup`**: Intentionally locked to Dark (`#0D0D10`) + Solar Yellow (`#FFD60A`) regardless of global theme preference.
 
-The release build is minified (R8) with resource shrinking and signed with the debug key so it
-installs directly for personal testing. To sign with a real key, set `RELEASE_KEYSTORE_PATH`,
-`RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`.
+## Building with GitHub Actions
 
-CI (`.github/workflows/build.yml`) runs the unit tests, builds `YouTalk-release.apk`, uploads it as
-an artifact and publishes it on the `v1.0.0` GitHub release.
+1. Push this project to a GitHub repository.
+2. Add persistent release signing secrets (optional for debug, required for updatable signed releases):
+   - `YOUTALK_KEYSTORE_BASE64`
+   - `YOUTALK_KEYSTORE_PASSWORD`
+   - `YOUTALK_KEY_ALIAS`
+   - `YOUTALK_KEY_PASSWORD`
+3. `.github/workflows/android-build-audit.yml` will automatically:
+   - Download static **Inter 4.0** TTFs (400–800) into `app/src/main/res/font/` if not already bundled.
+   - Run all 6 JUnit4 unit tests (`testDebugUnitTest`).
+   - Build `assembleDebug` and R8-minified `assembleRelease` APKs.
+   - Upload APKs and test reports as artifacts.
 
-## Verified API facts
+## Verification Status
 
-Everything protocol-related lives in `core/config/GeminiConfig.kt` and `network/GeminiLiveProtocol.kt`:
-
-- WebSocket: `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=…`
-- Client messages: `setup`, `clientContent`, `realtimeInput`, `toolResponse`. Server: `setupComplete`, `serverContent`, `goAway`, `sessionResumptionUpdate`, `usageMetadata`, `voiceActivity`.
-- Setup: `generationConfig.responseModalities`, `speechConfig.voiceConfig.prebuiltVoiceConfig.voiceName`, `speechConfig.languageCode`, `thinkingConfig.thinkingLevel`, `systemInstruction`, `sessionResumption`, `contextWindowCompression`, `inputAudioTranscription`, `outputAudioTranscription`.
-- Audio: input 16 kHz mono PCM16 base64 (`audio/pcm;rate=16000`), output 24 kHz (`audio/pcm;rate=24000`).
-- `thinkingLevel`: omit/`MINIMAL` for fast turn-taking, `MEDIUM` for Deep Topic. `thinkingBudget` is rejected on `gemini-4-live`.
-- Session limits: ~60 min per connection with `goAway` around 57 min; 120 s client inactivity closes with 1008/409 and no `goAway`; resumption handles last 2 hours on `gemini-4-live`.
-- Placement and Debrief use one `generateContent` call on `gemini-3.8-flash` with the compressed M4A recording (or the transcript as a fallback).
+- **(a) Unit tests included** (`YouTalkUnitTests.kt`): HTTP 503 stage ordering, separate attempt logs, backoff/fallback vs 404 immediate fail, JSON sanitizer, RMS-to-dBFS mapping, audio routing priority. *(To be executed by Gradle on GitHub Actions / local Android Studio.)*
+- **(b) Emulator screenshots**: Pending GitHub Actions / local Android Emulator run.
+- **(c) Requires real-device testing**: Microphone capture, Android 10 Bluetooth SCO/A2DP switching, AudioTrack jitter buffer smoothness, live `gemini-4-live` WebSocket session, and live `generateContent` evaluation with a real Gemini API key.
