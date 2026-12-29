@@ -14,3 +14,10 @@
 
 # Tink / EncryptedSharedPreferences
 -keep class com.google.crypto.tink.** { *; }
+
+# Tink (pulled in by androidx.security:security-crypto) references optional
+# compile-only libraries that are not on the runtime classpath. R8 only needs
+# to be told they are absent; none of them is used by this app.
+-dontwarn com.google.api.client.http.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn org.joda.time.**
