@@ -469,8 +469,7 @@ class YouTalkViewModel(application: Application) : AndroidViewModel(application)
     }
 
     override fun onTranscript(speaker: String, text: String) {
-        sessionTranscript.append(speaker).append(": ").append(text).append('
-')
+        sessionTranscript.append(speaker).append(": ").append(text).append('\n')
         _uiState.update {
             it.copy(lastCaptionSpeaker = speaker, lastCaptionText = text)
         }

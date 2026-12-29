@@ -530,8 +530,8 @@ class EvaluationPipeline(
          */
         fun sanitizeJson(raw: String): String {
             var cleaned = raw.trim()
-            cleaned = cleaned.replace(Regex("^```(?:json)?\s*", RegexOption.IGNORE_CASE), "")
-            cleaned = cleaned.replace(Regex("\s*```$"), "")
+            cleaned = cleaned.replace(Regex("^```(?:json)?\\s*", RegexOption.IGNORE_CASE), "")
+            cleaned = cleaned.replace(Regex("\\s*```$"), "")
             val first = cleaned.indexOf('{')
             val last = cleaned.lastIndexOf('}')
             if (first in 0..last) {
